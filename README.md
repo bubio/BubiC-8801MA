@@ -28,92 +28,145 @@
   </a>
 </p>
 
-This project is based on the Common Source Project's ePC-8801MA, with Windows-specific parts replaced by SDL3 to support multiple platforms.
-
-
-Merging the Common Source Code Project into XM8 was extremely difficult, so this version focuses on core functionality.
-
+BubiC-8801MA is a cross-platform emulator for the NEC PC-8801MA, based on
+Takeda Toshiya's ePC-8801MA from the Common Source Project. It uses SDL3 and
+Dear ImGui to run on macOS, Linux, and Windows.
 
 <p align="center">
-  <img src="assets/Screenshot.png" alt="BubiC-8801MA App ScreenShot">
-  <img src="assets/Screenshot2.png" alt="BubiC-8801MA Debugger ScreenShot">
+  <img src="assets/Screenshot.png" alt="BubiC-8801MA emulator window" width="752">
 </p>
 
+## Features
 
-## Supported OS
+- N88-BASIC V1(S), V1(H), and V2, plus N mode. Select a 4 MHz or 8 MHz Z80 and adjust the emulation speed.
+- SOUND BOARD II (YM2608/OPNA), with master volume and individual mute controls for FM, SSG, ADPCM, and rhythm.
+- Two floppy drives, with D88 multi-disk images, recent disks, write protection, and blank 2D or 2HD D88 image creation.
+- CMT tape playback and recording, ten save-state slots with previews, and screenshot capture.
+- Resizable display with fullscreen and scanline options, US/JIS keyboard layouts, mouse input, and gamepad-to-keyboard mapping.
+- Main and sub CPU debuggers and memory dumps.
 
-*   **macOS**: macOS 13 Ventura or later
-*   **Linux**: Debian/Ubuntu-based distributions are recommended
-*   **Windows**: Windows 11 or later
+## Download and install
 
+Choose the build for your operating system and CPU under **Assets**. [GitHub Releases](https://github.com/bubio/BubiC-8801MA/releases/latest)
 
-> Note for macOS: Since this app has not been notarized by Apple, it may be blocked by Gatekeeper when launched for the first time.
-> You can resolve this using one of the following methods:
-> **Method 1: Remove the quarantine flag via Terminal**
-> ```bash
-> xattr -cr /Applications/BubiC-8801MA.app
-> ```
->
-> **Method 2: Allow via System Settings**
-> 1. Attempt to open the app and let it get blocked
-> 2. Open **System Settings** → **Privacy & Security**
-> 3. Click **"Open Anyway"** next to the message about BubiC-8801MA being blocked
+| Platform | Architectures | Release files |
+| --- | --- | --- |
+| macOS 13 Ventura or later | Universal (Apple silicon and Intel) | `BubiC-8801MA-macos-universal.dmg` |
+| Windows 11 | `x64`, `arm64` | `BubiC-8801MA-windows-<arch>.zip` |
+| Linux | `x86_64`, `arm64` | `BubiC-8801MA-linux-<arch>.AppImage`, `.deb`, or `.rpm` |
 
-## Gamepad Support (Joystick-to-Key)
+- **macOS** — Open the DMG and drag `BubiC-8801MA.app` into Applications. If Gatekeeper blocks the first launch, open System Settings → Privacy & Security → Open Anyway. [Apple Support](https://support.apple.com/102445)
+- **Windows** — Extract the ZIP and launch `BubiC-8801MA.exe`. Keep the required `SDL3.dll` in the same folder as the executable.
+- **Linux** — Mark the AppImage as executable and launch it. To install a package from the download directory, use `sudo apt install ./BubiC-8801MA-linux-x86_64.deb` on Debian or Ubuntu, or `sudo dnf install ./BubiC-8801MA-linux-x86_64.rpm` on Fedora. Substitute `arm64` for `x86_64` if you downloaded the ARM64 build.
 
-A connected SDL-recognized gamepad is automatically translated into fixed keyboard key presses -- there is no configuration UI or button assignment screen for this.
+## ROM setup
 
-| Input | Key(s) |
-|---|---|
-| D-pad | Cursor keys (follows the Input menu's "Map cursor keys to Numpad" setting) |
-| Left stick | Numpad 2 / 4 / 6 / 8 (always, regardless of that setting) |
-| Right stick | Cursor keys (always, regardless of that setting) |
-| Button 1 | `Z` |
-| Button 2 | `X` |
-| Button 3 | `Space` |
-| Button 4 | `Return` |
+Supply your own PC-8801 ROM dumps in either of these layouts.
 
-## License
+| Layout | Files |
+| --- | --- |
+| Combined ROM | `PC88.ROM`, containing the BASIC, extension, and floppy controller ROMs |
+| Separate ROMs | `N88.ROM` for N88-BASIC, `N80.ROM` for N mode, and `DISK.ROM` for floppy disk access. Add `N88_0.ROM` through `N88_3.ROM` for the N88 extension ROM banks. |
 
-This project is based on Takeda-san's [ePC-8801MA](https://takeda-toshiya.my.coocan.jp/common/index.html) (Common Source Project), January 1, 2026 edition.
+Add `KANJI1.ROM` and `KANJI2.ROM` for software that uses the corresponding Kanji ROMs. Use the filenames exactly as shown.
 
-*   **ePC-8801MA**: GPL Version 2
-*   **SDL3**: zlib License
-*   **ImGui**: MIT License
+Place the files directly in the application data directory. You can create the directory manually, or launch the app once to have it created.
 
+| Platform | Application data directory |
+| --- | --- |
+| macOS | `~/Library/Application Support/BubiC-8801MA/` |
+| Windows | `%APPDATA%\BubiC-8801MA\` |
+| Linux | `~/.local/share/BubiC-8801MA/` |
 
-## Build
+The emulator checks its working directory first, then the application data directory. If the missing-ROM dialog appears, check the search paths listed in the dialog and restart the app after placing the files.
+
+## Getting started
+
+1. Launch the emulator. Under **Device → Boot**, select the BASIC mode required by the software you want to run.
+2. To boot from a floppy, choose **FD1 → Insert** and select a bootable PC-8801 disk image, such as a `.d88` file. Use **FD2** for a second disk. For a multi-disk D88 file, select a disk from the list in the drive's menu.
+3. Select **Control → Reset**. With **Device → Boot Device** set to **Auto**, an empty FD1 starts BASIC from ROM and an inserted disk selects floppy boot. Use **ROM** or **Disk** to select the boot device explicitly.
+
+You can also drop a disk image onto the emulator window. The first disk goes into FD1. If the image contains a second disk, it goes into FD2 and replaces any disk already there. **Host → System → Reset on D&D** controls whether dropping a disk resets the emulator.
+
+### Tape images
+
+Choose **CMT → Play...** to open a `.cas`, `.cmt`, or `.t88` tape image, then load it from BASIC using the command required by the program. You can also drop the image onto the emulator window. Opening an `.n80` file loads it directly into memory. Use **CMT → Rec...** to record to a `.cas` or `.cmt` file.
+
+### Save states, display, and debugging
+
+| To | Use |
+| --- | --- |
+| Save or restore an emulator state | **Control → Save / Load State...** |
+| Change the window scale, enter fullscreen, or save a screenshot | **Host → Screen** |
+| Change the keyboard layout or enable mouse input | **Host → Input**. Press `F12` to release the captured mouse. |
+| Debug either CPU or dump memory | **Debug → Debug Main CPU**, **Debug → Debug Sub CPU**, or **Debug → Dump Memory...** |
+| Change the interface language | **Debug → Language** |
+
+<details>
+<summary>Debugger screenshot</summary>
+
+![BubiC-8801MA CPU debugger](assets/Screenshot2.png)
+
+</details>
+
+### Gamepad mapping
+
+Connected joysticks and gamepads recognized by SDL use a fixed keyboard mapping. Button numbers follow the device's SDL button order.
+
+| Input | PC-8801 key |
+| --- | --- |
+| D-pad | Cursor keys, or numpad directions when **Host → Input → Map cursor keys to Numpad** is enabled |
+| Left stick | Numpad `2`, `4`, `6`, `8` |
+| Right stick | Cursor keys |
+| Buttons 1–4 | `Z`, `X`, `Space`, `Return`, respectively |
+
+## Build from source
+
+Run the commands from the repository root. The build requires Git, CMake, and a C++17 toolchain. The first build fetches Dear ImGui and SDL3 dependencies.
 
 ### macOS
 
+Install Xcode 26 or later and CMake 3.20 or later. Xcode supplies `actool` to compile the app icon. The script builds a universal app at `build/BubiC-8801MA.app`.
+
 ```bash
-./scripts/build_macos.sh          # Release (default)
-./scripts/build_macos.sh Debug    # Debug build
+./scripts/build_macos.sh
+# For a debug build
+./scripts/build_macos.sh Debug
 ```
 
 ### Linux
 
+On Debian or Ubuntu, install the compiler, CMake (3.20 or later), and the system libraries needed to build SDL3. The script builds for the host architecture and writes the executable to `build/BubiC-8801MA`.
+
 ```bash
-# Required packages (Ubuntu / Debian)
-sudo apt-get install -y \
-  ninja-build pkg-config \
+sudo apt install build-essential git cmake ninja-build pkg-config \
   libasound2-dev libpulse-dev libdbus-1-dev libudev-dev \
   libx11-dev libxcursor-dev libxext-dev libxi-dev \
   libxinerama-dev libxrandr-dev libxss-dev libxtst-dev \
-  libwayland-dev libxkbcommon-dev libdecor-0-dev \
-  libgbm-dev libdrm-dev
+  libwayland-dev libxkbcommon-dev libdecor-0-dev libgbm-dev libdrm-dev
 
-./scripts/build_linux.sh          # Release (default)
-./scripts/build_linux.sh Debug    # Debug build
+./scripts/build_linux.sh
+# For a debug build
+./scripts/build_linux.sh Debug
 ```
 
-### Windows (MSVC)
+### Windows
 
-Visual Studio 2019 or 2022 (with the C++ workload) is required.
-From **Developer PowerShell for VS** or a terminal:
+Install Visual Studio 2026 with the Desktop development with C++ workload and CMake 4.2 or later. Run the script from Developer PowerShell. By default, the executable and its SDL3 runtime DLL are placed in `build_x64\Release\`. [CMake generator documentation](https://cmake.org/cmake/help/latest/generator/Visual%20Studio%2018%202026.html)
 
 ```powershell
-.\scripts\build_windows.ps1                      # Release x64 (default)
-.\scripts\build_windows.ps1 -BuildType Debug     # Debug
-.\scripts\build_windows.ps1 -Arch ARM64          # ARM64
+.\scriptsuild_windows.ps1
+# For a debug build
+.\scriptsuild_windows.ps1 -BuildType Debug
+# For an ARM64 release build
+.\scriptsuild_windows.ps1 -Arch ARM64
 ```
+
+## Credits and license
+
+- **ePC-8801MA** by Takeda Toshiya, based on the January 1, 2026 edition of the Common Source Project. [Upstream project](https://takeda-toshiya.my.coocan.jp/common/index.html)
+- **BubiC-8801MA and the ePC-8801MA code it builds on** are distributed under the GNU General Public License, version 2. [License](LICENSE)
+- **SDL3** is distributed under the zlib license. [SDL license](https://github.com/libsdl-org/SDL/blob/main/LICENSE.txt)
+- **Dear ImGui** is distributed under the MIT license. [Dear ImGui license](https://github.com/ocornut/imgui/blob/master/LICENSE.txt)
+
+Related PC-8801 emulators include [M88M](https://github.com/bubio/M88M) and [XM8M](https://github.com/bubio/xm8m).
