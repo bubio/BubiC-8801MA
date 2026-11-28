@@ -130,6 +130,7 @@ void initialize_config()
 	
 	// screen
 	config.window_scale_idx = 0; // Default to x1.0
+	config.screen_scale_mode = 1; // Linear
 	#ifndef ONE_BOARD_MICRO_COMPUTER
 		config.fullscreen_stretch_type = 1;	// Stretch (Aspect)
 	#endif
@@ -360,6 +361,7 @@ void load_config(const _TCHAR* config_path)
 	// screen
 	#ifndef ONE_BOARD_MICRO_COMPUTER
 		config.window_scale_idx = MyGetPrivateProfileInt(_T("Screen"), _T("WindowScale"), config.window_scale_idx, config_path);
+		config.screen_scale_mode = MyGetPrivateProfileInt(_T("Screen"), _T("ScaleMode"), config.screen_scale_mode, config_path);
 		config.window_mode = MyGetPrivateProfileInt(_T("Screen"), _T("WindowMode"), config.window_mode, config_path);
 		config.window_stretch_type = MyGetPrivateProfileInt(_T("Screen"), _T("WindowStretchType"), config.window_stretch_type, config_path);
 		config.fullscreen_stretch_type = MyGetPrivateProfileInt(_T("Screen"), _T("FullScreenStretchType"), config.fullscreen_stretch_type, config_path);
@@ -638,6 +640,7 @@ void save_config(const _TCHAR* config_path)
 	// screen
 	#ifndef ONE_BOARD_MICRO_COMPUTER
 		MyWritePrivateProfileInt(_T("Screen"), _T("WindowScale"), config.window_scale_idx, config_path);
+		MyWritePrivateProfileInt(_T("Screen"), _T("ScaleMode"), config.screen_scale_mode, config_path);
 		MyWritePrivateProfileInt(_T("Screen"), _T("WindowMode"), config.window_mode, config_path);
 		MyWritePrivateProfileInt(_T("Screen"), _T("WindowStretchType"), config.window_stretch_type, config_path);
 		MyWritePrivateProfileInt(_T("Screen"), _T("FullScreenStretchType"), config.fullscreen_stretch_type, config_path);

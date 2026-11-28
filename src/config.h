@@ -171,6 +171,7 @@ typedef struct {
 	
 	// screen
 	int window_scale_idx;
+	int screen_scale_mode;	// SDL_ScaleMode: 0=nearest, 1=linear, 2=pixelart
 	int window_mode;
 	int window_stretch_type;
 	int fullscreen_stretch_type;
