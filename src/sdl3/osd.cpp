@@ -120,12 +120,19 @@ namespace Lang {
   static constexpr Msg Recording = {"(Rec)", "(録音中)", "(录音中)", "(녹음 중)", "(Grabando)", "(Enregistrement)", "(Registrazione)", "(Aufnahme)"};
   static constexpr Msg NoTapeInserted = {"(No tape inserted)", "(未挿入)", "(未插入磁带)", "(테이프 없음)", "(Sin cinta)", "(Aucune cassette)", "(Nessuna cassetta)", "(Keine Kassette)"};
   static constexpr Msg RecentTapes = {"Recent Tapes", "最近使ったテープ", "最近使用的磁带", "최근 사용한 테이프", "Cintas recientes", "Cassettes récentes", "Cassette recenti", "Zuletzt verwendete Kassetten"};
-  static constexpr Msg SpecialFeatures = {"Special Features", "特殊機能", "特殊功能", "특수 기능", "Funciones especiales", "Fonctions spéciales", "Funzioni speciali", "Sonderfunktionen"};
+  static constexpr Msg InsertDisc = {"Insert...", "挿入...", "插入...", "삽입...", "Insertar...", "Insérer...", "Inserisci...", "Einlegen..."};
+  static constexpr Msg NoDiscInserted = {"(No disc inserted)", "(未挿入)", "(未插入光盘)", "(디스크 없음)", "(Sin disco)", "(Aucun disque)", "(Nessun disco)", "(Keine Disc)"};
+  static constexpr Msg RecentDiscs = {"Recent Discs", "最近使ったCD", "最近使用的光盘", "최근 사용한 CD", "CD recientes", "CD récents", "CD recenti", "Zuletzt verwendete CDs"};
+  static constexpr Msg CdOpenFailed = {"Could not open the CD image. A .cue or .ccd file with the same name is needed next to the image.", "CDイメージを開けませんでした。同じ名前の .cue か .ccd ファイルが必要です。", "无法打开CD镜像。需要同名的 .cue 或 .ccd 文件。", "CD 이미지를 열 수 없습니다. 같은 이름의 .cue 또는 .ccd 파일이 필요합니다.", "No se pudo abrir la imagen de CD. Se necesita un archivo .cue o .ccd con el mismo nombre.", "Impossible d'ouvrir l'image CD. Un fichier .cue ou .ccd du même nom est nécessaire.", "Impossibile aprire l'immagine CD. Serve un file .cue o .ccd con lo stesso nome.", "Das CD-Image konnte nicht geöffnet werden. Eine .cue- oder .ccd-Datei mit demselben Namen wird benötigt."};
+  static constexpr Msg CdDriveUnavailable = {"The CD-ROM drive is not available.", "CD-ROMドライブがありません。", "没有CD-ROM驱动器。", "CD-ROM 드라이브가 없습니다.", "No hay unidad de CD-ROM.", "Aucun lecteur de CD-ROM.", "Nessuna unità CD-ROM.", "Kein CD-ROM-Laufwerk vorhanden."};
+  static constexpr Msg CdBiosMissing = {"CDBIOS.ROM was not found.", "CDBIOS.ROM が見つかりません。", "未找到 CDBIOS.ROM。", "CDBIOS.ROM을 찾을 수 없습니다.", "No se encontró CDBIOS.ROM.", "CDBIOS.ROM est introuvable.", "CDBIOS.ROM non trovato.", "CDBIOS.ROM wurde nicht gefunden."};
+  static constexpr Msg SpecialFeatures ={"Special Features", "特殊機能", "特殊功能", "특수 기능", "Funciones especiales", "Fonctions spéciales", "Funzioni speciali", "Sonderfunktionen"};
   static constexpr Msg QuasiCmt = {"QUASI88 Pseudo CMT", "QUASI88 擬似CMT", "QUASI88 模拟CMT", "QUASI88 의사 CMT", "CMT simulado de QUASI88", "CMT simulé QUASI88", "CMT simulato QUASI88", "QUASI88 Pseudo-CMT"};
   static constexpr Msg BootDevice = {"Boot Device", "起動デバイス", "启动设备", "부팅 장치", "Dispositivo de arranque", "Périphérique de démarrage", "Dispositivo di avvio", "Startgerät"};
-  static constexpr Msg BootDeviceAuto = {"Auto (ROM if FD1 is empty)", "自動 (FD1が空ならROM)", "自动 (FD1为空时ROM)", "자동 (FD1이 비면 ROM)", "Automático (ROM si FD1 vacía)", "Auto (ROM si FD1 vide)", "Automatico (ROM se FD1 è vuoto)", "Automatisch (ROM, wenn FD1 leer)"};
+  static constexpr Msg BootDeviceAuto = {"Auto (CD-ROM, then FD1, then ROM)", "自動 (CD-ROM→FD1→ROM)", "自动 (CD-ROM→FD1→ROM)", "자동 (CD-ROM→FD1→ROM)", "Automático (CD-ROM, FD1, ROM)", "Auto (CD-ROM, puis FD1, puis ROM)", "Automatico (CD-ROM, poi FD1, poi ROM)", "Automatisch (CD-ROM, dann FD1, dann ROM)"};
+  static constexpr Msg BootDeviceCd = {"CD-ROM", "CD-ROM", "CD-ROM", "CD-ROM", "CD-ROM", "CD-ROM", "CD-ROM", "CD-ROM"};
   static constexpr Msg BootDeviceRom = {"ROM", "ROM", "ROM", "ROM", "ROM", "ROM", "ROM", "ROM"};
-  static constexpr Msg BootDeviceDisk = {"Disk", "ディスク", "磁盘", "디스크", "Disco", "Disque", "Disco", "Diskette"};
+  static constexpr Msg BootDeviceDisk = {"FD", "FD", "FD", "FD", "FD", "FD", "FD", "FD"};
   static constexpr Msg Device = {"Device", "デバイス", "设备", "장치", "Dispositivo", "Appareil", "Dispositivo", "Gerät"};
   static constexpr Msg Boot = {"Boot", "起動モード", "启动模式", "부팅 모드", "Modo de inicio", "Mode de démarrage", "Modalità di avvio", "Startmodus"};
   static constexpr Msg CPU = {"CPU", "CPU", "处理器", "CPU", "CPU", "Processeur", "CPU", "CPU"};
@@ -555,6 +562,33 @@ static bool is_tape_file(const std::string &path) {
   std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
   return (ext == ".cas" || ext == ".cmt" || ext == ".t88" || ext == ".n80");
 }
+
+#ifdef USE_COMPACT_DISC
+static void add_recent_cd(const _TCHAR* path) {
+  add_recent_path(config.recent_compact_disc_path[0], path);
+}
+
+// .img is deliberately excluded: it is too generic to claim on drag & drop.
+static bool is_cd_file(const std::string &path) {
+  std::string ext = path_to_utf8(utf8_to_fs_path(path.c_str()).extension());
+  std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
+  return (ext == ".cue" || ext == ".ccd");
+}
+
+// SCSI_CDROM::open needs a .ccd or .cue next to the image, by base name.
+static bool cd_image_set_exists(const std::string &path) {
+  fs::path p = utf8_to_fs_path(path.c_str());
+  std::error_code ec;
+  fs::path ccd = p, cue = p;
+  ccd.replace_extension(".ccd");
+  cue.replace_extension(".cue");
+  return fs::exists(ccd, ec) || fs::exists(cue, ec);
+}
+
+static bool is_cdbios_present() {
+  return FILEIO::IsFileExisting(create_local_path(_T("CDBIOS.ROM")));
+}
+#endif
 
 void OSD::initialize(int rate, int samples) {
   OSD_LOG("initialize() called with rate=%d, samples=%d", rate, samples);
@@ -1911,6 +1945,7 @@ int OSD::draw_screen() {
     process_pending_dd();
     process_pending_save();
     process_pending_tape();
+    process_pending_cd();
     process_pending_screenshot();
 
     // Pause emulation only when settings UI is actually open.
@@ -2052,6 +2087,16 @@ void OSD::draw_status_bar() {
       ImGui::SameLine(0.0f, 10.0f);
       draw_lamp("CMT:", fill);
     }
+
+#ifdef USE_COMPACT_DISC
+    // CD lamp: lit only while being accessed, like the FD lamps.
+    if (vm && vm->is_compact_disc_connected(0)) {
+      ImU32 fill = vm->is_compact_disc_accessed() ? IM_COL32(255, 32, 32, 255)
+                                                   : IM_COL32(64, 16, 16, 255);
+      ImGui::SameLine(0.0f, 10.0f);
+      draw_lamp("CD:", fill);
+    }
+#endif
 
     // Volume slider (right of CMT).
     ImGui::SameLine(0.0f, 16.0f);
@@ -3393,21 +3438,86 @@ bool OSD::draw_menu_contents() {
       ImGui::EndMenu();
     }
 
+#ifdef USE_COMPACT_DISC
+    if (ImGui::BeginMenu("CD", vm && vm->is_compact_disc_connected(0))) {
+      menu_tree_open = true;
+      bool cd_inserted = (vm && vm->is_compact_disc_inserted(0));
+      if (ImGui::MenuItem(Lang::InsertDisc)) { select_cd_file(); }
+      if (ImGui::MenuItem(Lang::Eject, NULL, false, cd_inserted)) {
+        if (vm) vm->close_compact_disc(0);
+        if (emu) emu->compact_disc_status[0].path[0] = '\0';
+      }
+      ImGui::Separator(); // ----
+
+      if (cd_inserted && emu && emu->compact_disc_status[0].path[0] != '\0') {
+        fs::path p(tchar_to_char(emu->compact_disc_status[0].path));
+        ImGui::TextDisabled("%s", path_to_utf8(p.filename()).c_str());
+      } else {
+        ImGui::TextDisabled("%s", (const char*)Lang::NoDiscInserted);
+      }
+
+      ImGui::Separator(); // ----
+      if (ImGui::BeginMenu(Lang::RecentDiscs)) {
+        for (int i = 0; i < MAX_HISTORY; i++) {
+          if (config.recent_compact_disc_path[0][i][0] == '\0') break;
+          const _TCHAR* r_path = config.recent_compact_disc_path[0][i];
+
+          fs::path p(tchar_to_char(r_path));
+          std::string filename_utf8 = path_to_utf8(p.filename());
+          char label[512];
+          snprintf(label, sizeof(label), "%s##recent_cd_%d", filename_utf8.c_str(), i);
+
+          if (ImGui::MenuItem(label)) {
+            insert_cd(tchar_path_to_utf8(r_path));
+          }
+        }
+        ImGui::EndMenu();
+      }
+      ImGui::EndMenu();
+    }
+#endif
+
     if (ImGui::BeginMenu(Lang::Device)) {
       menu_tree_open = true;
       if (ImGui::BeginMenu(Lang::Boot)) {
-        if (ImGui::MenuItem("N88-V1(S) mode", NULL, config.boot_mode == 0)) { config.boot_mode = 0; if(emu) emu->reset(); }
-        if (ImGui::MenuItem("N88-V1(H) mode", NULL, config.boot_mode == 1)) { config.boot_mode = 1; if(emu) emu->reset(); }
-        if (ImGui::MenuItem("N88-V2 mode", NULL, config.boot_mode == 2)) { config.boot_mode = 2; if(emu) emu->reset(); }
-        if (ImGui::MenuItem("N mode", NULL, config.boot_mode == 3)) { config.boot_mode = 3; if(emu) emu->reset(); }
+        // The CD BIOS only runs in N88-V2 mode, so the other modes drop the
+        // CD-ROM boot device back to Auto.
+        auto leave_cd_boot = []() {
+#ifdef USE_COMPACT_DISC
+          if (config.dipswitch & DIPSWITCH_BOOT_CD) config.dipswitch &= ~DIPSWITCH_BOOT_MASK;
+#endif
+        };
+        if (ImGui::MenuItem("N88-V1(S) mode", NULL, config.boot_mode == MODE_PC88_V1S)) { config.boot_mode = MODE_PC88_V1S; leave_cd_boot(); if(emu) emu->reset(); }
+        if (ImGui::MenuItem("N88-V1(H) mode", NULL, config.boot_mode == MODE_PC88_V1H)) { config.boot_mode = MODE_PC88_V1H; leave_cd_boot(); if(emu) emu->reset(); }
+        // V2+CD (MODE_PC88_V2CD) is picked at reset from the boot device.
+        if (ImGui::MenuItem("N88-V2 mode", NULL, config.boot_mode == MODE_PC88_V2 || config.boot_mode == MODE_PC88_V2CD)) { config.boot_mode = MODE_PC88_V2; if(emu) emu->reset(); }
+        if (ImGui::MenuItem("N mode", NULL, config.boot_mode == MODE_PC88_N)) { config.boot_mode = MODE_PC88_N; leave_cd_boot(); if(emu) emu->reset(); }
         ImGui::EndMenu();
       }
       if (ImGui::BeginMenu(Lang::BootDevice)) {
-        const uint32_t boot_mask = DIPSWITCH_BOOT_ROM | DIPSWITCH_BOOT_DISK;
+        const uint32_t boot_mask = DIPSWITCH_BOOT_MASK;
         const uint32_t boot_dev = config.dipswitch & boot_mask;
         if (ImGui::MenuItem(Lang::BootDeviceAuto, NULL, boot_dev == 0)) { config.dipswitch &= ~boot_mask; if(emu) emu->reset(); }
         if (ImGui::MenuItem(Lang::BootDeviceRom, NULL, boot_dev == DIPSWITCH_BOOT_ROM)) { config.dipswitch = (config.dipswitch & ~boot_mask) | DIPSWITCH_BOOT_ROM; if(emu) emu->reset(); }
         if (ImGui::MenuItem(Lang::BootDeviceDisk, NULL, boot_dev == DIPSWITCH_BOOT_DISK)) { config.dipswitch = (config.dipswitch & ~boot_mask) | DIPSWITCH_BOOT_DISK; if(emu) emu->reset(); }
+#ifdef USE_COMPACT_DISC
+        {
+          // Without CDBIOS.ROM the VM silently behaves like plain V2 mode.
+          const bool cd_connected = (vm && vm->is_compact_disc_connected(0));
+          const bool cdbios_present = is_cdbios_present();
+          const bool cd_ready = cd_connected && cdbios_present;
+          if (ImGui::MenuItem(Lang::BootDeviceCd, NULL, boot_dev == DIPSWITCH_BOOT_CD, cd_ready)) {
+            config.dipswitch = (config.dipswitch & ~boot_mask) | DIPSWITCH_BOOT_CD;
+            if (config.boot_mode != MODE_PC88_V2CD) config.boot_mode = MODE_PC88_V2;
+            if(emu) emu->reset();
+          }
+          if (!cd_connected) {
+            ImGui::SetItemTooltip("%s", (const char*)Lang::CdDriveUnavailable);
+          } else if (!cdbios_present) {
+            ImGui::SetItemTooltip("%s", (const char*)Lang::CdBiosMissing);
+          }
+        }
+#endif
         ImGui::EndMenu();
       }
       if (ImGui::BeginMenu(Lang::CPU)) {
@@ -3808,6 +3918,18 @@ void OSD::process_pending_dd() {
     insert_tape(full_path, true);
     return;
   }
+#ifdef USE_COMPACT_DISC
+  if (is_cd_file(full_path)) {
+    if (!vm || !vm->is_compact_disc_connected(0)) {
+      open_message_box((const char*)Lang::CdDriveUnavailable);
+      return;
+    }
+    if (insert_cd(full_path) && emu && config.reset_on_dd) {
+      emu->reset();
+    }
+    return;
+  }
+#endif
 
   // Update last_browser_path from the selected file's directory
   fs::path selected_dir = utf8_to_fs_path(full_path.c_str()).parent_path();
@@ -3936,6 +4058,74 @@ void OSD::insert_tape(const std::string &full_path, bool play) {
   if (play) {
     add_recent_tape(path);
   }
+}
+
+void OSD::select_cd_file() {
+#ifdef USE_COMPACT_DISC
+  static const SDL_DialogFileFilter filters[] = {
+    { "CD Images", "cue;CUE;ccd;CCD" },
+    { "All Files", "*" },
+  };
+  std::string default_loc = tchar_path_to_utf8(config.last_browser_path);
+  if (default_loc.empty()) default_loc = get_home_directory();
+  native_dialog_open = true;
+  SDL_ShowOpenFileDialog([](void *userdata, const char * const *filelist, int filter) {
+    OSD *osd = static_cast<OSD*>(userdata);
+    if (filelist && filelist[0]) {
+      osd->pending_cd_path = filelist[0];
+    }
+    osd->native_dialog_open = false;
+  }, this, window, filters, 2, default_loc.c_str(), false);
+#endif
+}
+
+void OSD::process_pending_cd() {
+  if (pending_cd_path.empty()) return;
+  std::string full_path = pending_cd_path;
+  pending_cd_path.clear();
+  insert_cd(full_path);
+}
+
+bool OSD::insert_cd(const std::string &full_path) {
+#ifdef USE_COMPACT_DISC
+  if (!vm) return false;
+
+  // Check before ejecting, so a missing or moved image keeps the current disc.
+  if (!cd_image_set_exists(full_path)) {
+    open_message_box((const char*)Lang::CdOpenFailed);
+    return false;
+  }
+
+  fs::path selected_dir = utf8_to_fs_path(full_path.c_str()).parent_path();
+  std::string dir_utf8 = path_to_utf8(selected_dir);
+  my_tcscpy_s(config.last_browser_path, _MAX_PATH, utf8_path_to_tchar(dir_utf8.c_str()));
+
+  // EMU::open_compact_disc is not used because out_message() opens a modal
+  // message box; drive the VM directly and mirror EMU's CD status so that
+  // restore_media() and state save/load can find the image again.
+  // SCSI_CDROM::open resolves the .ccd/.cue/.img set from the base name.
+  _TCHAR path[_MAX_PATH];
+  my_tcscpy_s(path, _MAX_PATH, utf8_path_to_tchar(full_path.c_str()));
+  vm->close_compact_disc(0);
+  vm->open_compact_disc(0, path);
+
+  if (emu) {
+    if (vm->is_compact_disc_inserted(0)) {
+      my_tcscpy_s(emu->compact_disc_status[0].path, _MAX_PATH, path);
+    } else {
+      emu->compact_disc_status[0].path[0] = _T('\0');
+    }
+  }
+  if (!vm->is_compact_disc_inserted(0)) {
+    open_message_box((const char*)Lang::CdOpenFailed);
+    return false;
+  }
+  add_recent_cd(path);
+  return true;
+#else
+  (void)full_path;
+  return false;
+#endif
 }
 
 void OSD::show_screenshot_dialog() {

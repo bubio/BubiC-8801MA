@@ -797,9 +797,7 @@ void UPD765A::cmd_read_data()
 		REGISTER_PHASE_EVENT_NEW(PHASE_EXEC, get_usec_to_exec_phase());
 		break;
 	case PHASE_EXEC:
-		// XM8 version 1.20
-		if(force_ready && !disk[hdu & DRIVE_MASK]->inserted) {
-			REGISTER_PHASE_EVENT(PHASE_EXEC, 1000000);
+		if(wait_or_end_if_no_disk(PHASE_EXEC)) {
 			break;
 		}
 		read_data((command & 0x1f) == 12, false);
@@ -839,9 +837,7 @@ void UPD765A::cmd_write_data()
 		REGISTER_PHASE_EVENT_NEW(PHASE_EXEC, get_usec_to_exec_phase());
 		break;
 	case PHASE_EXEC:
-		// XM8 version 1.20
-		if(force_ready && !disk[hdu & DRIVE_MASK]->inserted) {
-			REGISTER_PHASE_EVENT(PHASE_EXEC, 1000000);
+		if(wait_or_end_if_no_disk(PHASE_EXEC)) {
 			break;
 		}
 		result = check_cond(true);
@@ -906,9 +902,7 @@ void UPD765A::cmd_scan()
 		REGISTER_PHASE_EVENT_NEW(PHASE_EXEC, get_usec_to_exec_phase());
 		break;
 	case PHASE_EXEC:
-		// XM8 version 1.20
-		if(force_ready && !disk[hdu & DRIVE_MASK]->inserted) {
-			REGISTER_PHASE_EVENT(PHASE_EXEC, 1000000);
+		if(wait_or_end_if_no_disk(PHASE_EXEC)) {
 			break;
 		}
 		read_data(false, true);
@@ -949,9 +943,7 @@ void UPD765A::cmd_read_diagnostic()
 		REGISTER_PHASE_EVENT_NEW(PHASE_EXEC, get_usec_to_exec_phase());
 		break;
 	case PHASE_EXEC:
-		// XM8 version 1.20
-		if(force_ready && !disk[hdu & DRIVE_MASK]->inserted) {
-			REGISTER_PHASE_EVENT(PHASE_EXEC, 1000000);
+		if(wait_or_end_if_no_disk(PHASE_EXEC)) {
 			break;
 		}
 		read_diagnostic();
@@ -1247,6 +1239,29 @@ uint32_t UPD765A::find_id()
 	return ST0_AT | ST1_ND;
 }
 
+// A command on an empty drive waits for a disk while the ready line is forced
+// (XM8 1.20). With empty_drive_not_ready it ends as not ready instead, as
+// Bubilator88 does: the PC-8801MC CD player probes FD1 at start-up and would
+// never get an answer with the drive empty.
+bool UPD765A::wait_or_end_if_no_disk(int retry_phase)
+{
+	int drv = hdu & DRIVE_MASK;
+	if(drv >= MAX_DRIVE || disk[drv]->inserted) {
+		return false;
+	}
+	if(empty_drive_not_ready) {
+		hdue = hdu;	// ST0 reports this command's drive and head
+		result = ST0_AT | ST0_NR;
+		shift_to_result7();
+		return true;
+	}
+	if(force_ready) {
+		REGISTER_PHASE_EVENT(retry_phase, 1000000);
+		return true;
+	}
+	return false;
+}
+
 uint32_t UPD765A::check_cond(bool write)
 {
 	int drv = hdu & DRIVE_MASK;
@@ -1307,9 +1322,7 @@ void UPD765A::cmd_read_id()
 		start_transfer();
 //		break;
 	case PHASE_EXEC:
-		// XM8 version 1.20
-		if(force_ready && !disk[hdu & DRIVE_MASK]->inserted) {
-			REGISTER_PHASE_EVENT(PHASE_EXEC, 1000000);
+		if(wait_or_end_if_no_disk(PHASE_EXEC)) {
 			break;
 		}
 		if(check_cond(false) & ST1_MA) {
@@ -1358,9 +1371,7 @@ void UPD765A::cmd_write_id()
 		REGISTER_PHASE_EVENT(PHASE_TIMER, 4000000);
 		break;
 	case PHASE_TIMER:
-		// XM8 version 1.20
-		if(force_ready && !disk[hdu & DRIVE_MASK]->inserted) {
-			REGISTER_PHASE_EVENT(PHASE_TIMER, 1000000);
+		if(wait_or_end_if_no_disk(PHASE_TIMER)) {
 			break;
 		}
 		result = write_id();

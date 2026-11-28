@@ -160,6 +160,10 @@ private:
   void select_tape_file(bool play);
   void process_pending_tape();
   void insert_tape(const std::string &full_path, bool play);
+  void select_cd_file();
+  void process_pending_cd();
+  bool insert_cd(const std::string &full_path);
+  std::string pending_cd_path;
   int pending_blank_type;
   int pending_drive;
   std::string pending_insert_path;

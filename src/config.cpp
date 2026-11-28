@@ -198,6 +198,12 @@ void load_config(const _TCHAR* config_path)
 	// control
 	#ifdef USE_BOOT_MODE
 		config.boot_mode = MyGetPrivateProfileInt(_T("Control"), _T("BootMode"), config.boot_mode, config_path);
+#if defined(_PC8801MA)
+		// V2+CD is chosen at reset from the boot device (VM::reset)
+		if(config.boot_mode == MODE_PC88_V2CD) {
+			config.boot_mode = MODE_PC88_V2;
+		}
+#endif
 	#endif
 	#ifdef USE_CPU_TYPE
 		config.cpu_type = MyGetPrivateProfileInt(_T("Control"), _T("CPUType"), config.cpu_type, config_path);

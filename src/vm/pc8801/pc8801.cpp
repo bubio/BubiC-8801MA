@@ -689,9 +689,42 @@ DEVICE* VM::get_device(int id)
 // drive virtual machine
 // ----------------------------------------------------------------------------
 
+// Only the CD BIOS gets the not-ready answer for an empty drive (see
+// UPD765A::wait_or_end_if_no_disk): floppy software keeps waiting for a
+// disk to be inserted, as it always has.
+void VM::update_fdc_empty_drive()
+{
+	bool not_ready = false;
+#if defined(SUPPORT_PC88_CDROM)
+	not_ready = (config.boot_mode == MODE_PC88_V2CD);
+#endif
+	if(pc88fdc_sub) {
+		pc88fdc_sub->set_empty_drive_not_ready(not_ready);
+	}
+}
+
 void VM::reset()
 {
+#if defined(SUPPORT_PC88_CDROM)
+	// The CD BIOS is a boot device, not a mode of its own: N88-V2 runs
+	// through it (MODE_PC88_V2CD) when the boot device is CD, or Auto with a
+	// CD in the drive. The rest of the machine reads config.boot_mode, so the
+	// choice is made here, at every reset.
+	bool use_cd = false;
+	if(config.boot_mode == MODE_PC88_V2 || config.boot_mode == MODE_PC88_V2CD) {
+		// Without CDBIOS.ROM the CD-ROM cannot be booted: stay plain V2
+		if(pc88scsi_cdrom && pc88->is_cdbios_loaded()) {
+			if(config.dipswitch & DIPSWITCH_BOOT_CD) {
+				use_cd = true;
+			} else if(!(config.dipswitch & (DIPSWITCH_BOOT_ROM | DIPSWITCH_BOOT_DISK))) {
+				use_cd = pc88scsi_cdrom->mounted();
+			}
+		}
+		config.boot_mode = use_cd ? MODE_PC88_V2CD : MODE_PC88_V2;
+	}
+#endif
 	boot_mode = config.boot_mode;
+	update_fdc_empty_drive();
 	
 	// boot device: ROM BASIC when FD1 is empty unless forced by the DIP switch
 	if(config.dipswitch & DIPSWITCH_BOOT_ROM) {
@@ -699,7 +732,14 @@ void VM::reset()
 	} else if(config.dipswitch & DIPSWITCH_BOOT_DISK) {
 		pc88->set_boot_from_rom(false);
 	} else {
-		pc88->set_boot_from_rom(!is_floppy_disk_inserted(0));
+		// Auto, or CD where the CD BIOS cannot run (not N88-V2, or no
+		// CDBIOS.ROM). The CD BIOS falls back to the N88 IPL, which needs
+		// the disk strap to boot the CD.
+		bool has_boot_media = is_floppy_disk_inserted(0);
+#if defined(SUPPORT_PC88_CDROM)
+		has_boot_media |= use_cd;
+#endif
+		pc88->set_boot_from_rom(!has_boot_media);
 	}
 
 	// reset all devices
@@ -1252,7 +1292,7 @@ bool VM::is_frame_skippable()
 void VM::update_config()
 {
 #if defined(SUPPORT_PC88_CDROM)
-	if(config.boot_mode == MODE_PC88_V2CD && !pc88scsi_cdrom) {
+	if(config.boot_mode == MODE_PC88_V2CD && !(pc88scsi_cdrom && pc88->is_cdbios_loaded())) {
 		config.boot_mode = MODE_PC88_V2;
 	}
 #endif
@@ -1292,6 +1332,9 @@ bool VM::process_state(FILEIO* state_fio, bool loading)
 		if(!device->process_state(state_fio, loading)) {
 			return false;
 		}
+	}
+	if(loading) {
+		update_fdc_empty_drive();
 	}
 #ifdef SUPPORT_PC88_16BIT
 	state_fio->StateArray(pc88ram_16bit, sizeof(pc88ram_16bit), 1);

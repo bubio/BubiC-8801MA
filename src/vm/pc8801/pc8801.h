@@ -163,6 +163,9 @@
 // Boot device (port 0x40 bit 3): neither bit set = ROM if FD1 is empty at reset
 #define DIPSWITCH_BOOT_ROM		(1 << 1)
 #define DIPSWITCH_BOOT_DISK		(1 << 2)
+// Boot device CD: N88-V2 runs through the CD BIOS (MODE_PC88_V2CD)
+#define DIPSWITCH_BOOT_CD		(1 << 3)
+#define DIPSWITCH_BOOT_MASK		(DIPSWITCH_BOOT_ROM | DIPSWITCH_BOOT_DISK | DIPSWITCH_BOOT_CD)
 #define OPTION_SWITCH_HMB20		(1 << 1)
 #define OPTION_SWITCH_GSX8800		(1 << 2)
 #define OPTION_SWITCH_PCG8100		(1 << 3)
@@ -472,6 +475,7 @@ public:
 	
 	// drive virtual machine
 	void reset();
+	void update_fdc_empty_drive();
 	void run();
 	double get_frame_rate();
 	
