@@ -522,6 +522,10 @@ public:
 	{
 		d_scsi_host = device;
 	}
+	bool is_cdbios_loaded()
+	{
+		return cdbios_loaded;
+	}
 	void set_context_scsi_cdrom(SCSI_CDROM* device)
 	{
 		d_scsi_cdrom = device;

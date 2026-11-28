@@ -41,6 +41,7 @@ Dear ImGui to run on macOS, Linux, and Windows.
 - N88-BASIC V1(S), V1(H), and V2, plus N mode. Select a 4 MHz or 8 MHz Z80 and adjust the emulation speed.
 - SOUND BOARD II (YM2608/OPNA), with master volume and individual mute controls for FM, SSG, ADPCM, and rhythm.
 - Two floppy drives, with D88 multi-disk images, recent disks, write protection, and blank 2D or 2HD D88 image creation.
+- CD-ROM drive (PC-8801MC compatible) with CD-DA audio, using `.cue` or `.ccd` images.
 - CMT tape playback and recording, ten save-state slots with previews, and screenshot capture.
 - Resizable display with fullscreen and scanline options, US/JIS keyboard layouts, mouse input, and gamepad-to-keyboard mapping.
 - Main and sub CPU debuggers and memory dumps.
@@ -68,7 +69,7 @@ Supply your own PC-8801 ROM dumps in either of these layouts.
 | Combined ROM | `PC88.ROM`, containing the BASIC, extension, and floppy controller ROMs |
 | Separate ROMs | `N88.ROM` for N88-BASIC, `N80.ROM` for N mode, and `DISK.ROM` for floppy disk access. Add `N88_0.ROM` through `N88_3.ROM` for the N88 extension ROM banks. |
 
-Add `KANJI1.ROM` and `KANJI2.ROM` for software that uses the corresponding Kanji ROMs. Use the filenames exactly as shown.
+Add `KANJI1.ROM` and `KANJI2.ROM` for software that uses the corresponding Kanji ROMs. Add `CDBIOS.ROM` to use the CD-ROM drive. Use the filenames exactly as shown.
 
 Place the files directly in the application data directory. You can create the directory manually, or launch the app once to have it created.
 
@@ -84,13 +85,17 @@ The emulator checks its working directory first, then the application data direc
 
 1. Launch the emulator. Under **Device → Boot**, select the BASIC mode required by the software you want to run.
 2. To boot from a floppy, choose **FD1 → Insert** and select a bootable PC-8801 disk image, such as a `.d88` file. Use **FD2** for a second disk. For a multi-disk D88 file, select a disk from the list in the drive's menu.
-3. Select **Control → Reset**. With **Device → Boot Device** set to **Auto**, an empty FD1 starts BASIC from ROM and an inserted disk selects floppy boot. Use **ROM** or **Disk** to select the boot device explicitly.
+3. Select **Control → Reset**. With **Device → Boot Device** set to **Auto**, an empty FD1 starts BASIC from ROM and an inserted disk selects floppy boot. Use **ROM**, **FD**, or **CD-ROM** to select the boot device explicitly.
 
 You can also drop a disk image onto the emulator window. The first disk goes into FD1. If the image contains a second disk, it goes into FD2 and replaces any disk already there. **Host → System → Reset on D&D** controls whether dropping a disk resets the emulator.
 
 ### Tape images
 
 Choose **CMT → Play...** to open a `.cas`, `.cmt`, or `.t88` tape image, then load it from BASIC using the command required by the program. You can also drop the image onto the emulator window. Opening an `.n80` file loads it directly into memory. Use **CMT → Rec...** to record to a `.cas` or `.cmt` file.
+
+### CD-ROM
+
+CD-ROM software requires `CDBIOS.ROM` and **Device → Boot → N88-V2 mode**. Choose **CD → Insert...** and select the `.cue` or `.ccd` file, keeping the matching `.img` file in the same folder with the same base name, then select **Control → Reset**. With **Device → Boot Device** set to **Auto**, a CD in the drive takes priority over FD1. Select **CD-ROM** to always start through the CD BIOS, for example to hold Space for the CD player with no disc that boots. You can also drop a `.cue` or `.ccd` file onto the emulator window.
 
 ### Save states, display, and debugging
 

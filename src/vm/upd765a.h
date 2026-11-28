@@ -74,6 +74,7 @@ private:
 	int event_phase;
 	int phase_id, drq_id, lost_id, result7_id, seek_step_id[4], seek_end_id[4], head_unload_id[4];
 	bool force_ready;
+	bool empty_drive_not_ready;
 	bool reset_signal;
 	bool prev_index;
 	bool disk_exchanged[4];
@@ -122,6 +123,7 @@ private:
 	uint32_t write_sector(bool deleted);
 	uint32_t find_id();
 	uint32_t check_cond(bool write);
+	bool wait_or_end_if_no_disk(int retry_phase);
 	void get_sector_params();
 	bool id_incr();
 	void cmd_read_id();
@@ -143,6 +145,7 @@ public:
 		d_noise_head_down = NULL;
 		d_noise_head_up = NULL;
 		force_ready = false;
+		empty_drive_not_ready = false;
 		raise_irq_when_media_changed = false;
 		set_device_name(_T("uPD765A FDC"));
 	}
@@ -185,6 +188,11 @@ public:
 	void set_context_index(DEVICE* device, int id, uint32_t mask)
 	{
 		register_output_signal(&outputs_index, device, id, mask);
+	}
+	// Not saved: the VM sets it from the boot mode at reset and state load
+	void set_empty_drive_not_ready(bool value)
+	{
+		empty_drive_not_ready = value;
 	}
 	void set_context_noise_seek(NOISE* device)
 	{
