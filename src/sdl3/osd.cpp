@@ -151,6 +151,11 @@ namespace Lang {
   static constexpr Msg VersionLabel = {"Version %s", "バージョン %s", "版本 %s", "버전 %s", "Versión %s", "Version %s", "Versione %s", "Version %s"};
   static constexpr Msg Screen = {"Screen", "画面", "屏幕", "화면", "Pantalla", "Écran", "Schermo", "Bildschirm"};
   static constexpr Msg Fullscreen = {"Fullscreen", "フルスクリーン", "全屏", "전체 화면", "Pantalla completa", "Plein écran", "Schermo intero", "Vollbild"};
+  static constexpr Msg ScreenFilter = {"Screen Filter", "画面フィルタ", "画面滤镜", "화면 필터", "Filtro de pantalla", "Filtre d'écran", "Filtro schermo", "Bildschirmfilter"};
+  static constexpr Msg ScaleNearest = {"Nearest Neighbor", "ニアレストネイバー", "最近邻", "최근접 이웃", "Vecino más cercano", "Plus proche voisin", "Vicino più prossimo", "Nächster Nachbar"};
+  static constexpr Msg ScaleLinear = {"Bilinear", "バイリニア", "双线性", "바이리니어", "Bilineal", "Bilinéaire", "Bilineare", "Bilinear"};
+  static constexpr Msg ScalePixelArt = {"Pixel Art", "ピクセルアート", "像素艺术", "픽셀 아트", "Pixel art", "Pixel art", "Pixel art", "Pixel-Art"};
+  static constexpr Msg RgbFilter = {"RGB Filter", "RGBフィルタ", "RGB滤镜", "RGB 필터", "Filtro RGB", "Filtre RGB", "Filtro RGB", "RGB-Filter"};
   static constexpr Msg SaveScreenshot = {"Save Screenshot...", "スクリーンショット保存...", "保存截图...", "스크린샷 저장...", "Guardar captura de pantalla...", "Enregistrer une capture d'écran...", "Salva screenshot...", "Screenshot speichern..."};
   static constexpr Msg Input = {"Input", "入力", "输入", "입력", "Entrada", "Entrée", "Input", "Eingabe"};
   static constexpr Msg EnableMouseInput = {"Enable Mouse Input", "マウス入力を有効化", "启用鼠标输入", "마우스 입력 사용", "Activar entrada de ratón", "Activer l'entrée souris", "Abilita input del mouse", "Mauseingabe aktivieren"};
@@ -436,6 +441,8 @@ OSD::OSD() {
   window = NULL;
   renderer = NULL;
   screen_texture = NULL;
+  filter_texture = NULL;
+  filter_width = filter_height = 0;
   audio_stream = NULL;
   audio_speed_ratio = 1.0f;
   audio_src_rate = 0;
@@ -748,6 +755,10 @@ void OSD::release() {
   if (screen_texture) {
     SDL_DestroyTexture(screen_texture);
     screen_texture = NULL;
+  }
+  if (filter_texture) {
+    SDL_DestroyTexture(filter_texture);
+    filter_texture = NULL;
   }
   if (renderer) {
     SDL_DestroyRenderer(renderer);
@@ -1721,6 +1732,137 @@ void OSD::update_window_scale() {
   SDL_SetWindowSize(window, window_width, window_height);
 }
 
+// RGB filter, ported from the original win32 osd_screen.cpp
+// (apply_rgb_filter_x{1,2,3}_y{1,2,3}). Each VM pixel becomes px x py host
+// pixels: R/G/B stripes at x3, a bright/dim pair at x2, a softened pixel at
+// x1, with a slight horizontal blur from the neighbours. The last line(s) of
+// each row are dimmed like the gap between CRT scanlines, except where the VM
+// set alpha (pc88.cpp marks text pixels that way) so text stays sharp.
+// skip_line means the VM drew each 200-line row twice; only the even copy is
+// read and its output rows are doubled, as in the original.
+#define RGBF_BRIGHT(v) (((v) * 180) >> 8)
+#define RGBF_DIM(v) (((((v) * 3) >> 3) * 180) >> 8)
+static const int RGB_FILTER_MAX_WIDTH = 2048;
+
+static void apply_rgb_filter(const scrntype_t *src_buf, int sw, int sh,
+                             bool skip_line, int px, int py,
+                             scrntype_t *dst_buf) {
+  static uint8_t r0[RGB_FILTER_MAX_WIDTH + 2], g0[RGB_FILTER_MAX_WIDTH + 2],
+      b0[RGB_FILTER_MAX_WIDTH + 2], t0[RGB_FILTER_MAX_WIDTH + 2];
+  static uint8_t r1[RGB_FILTER_MAX_WIDTH + 2], g1[RGB_FILTER_MAX_WIDTH + 2],
+      b1[RGB_FILTER_MAX_WIDTH + 2];
+  // Edge pixels have no neighbour outside the screen.
+  r1[0] = g1[0] = b1[0] = 0;
+  r1[sw + 1] = g1[sw + 1] = b1[sw + 1] = 0;
+
+  const int dw = sw * px;
+  const int src_step = skip_line ? 2 : 1;
+  const int rows = skip_line ? py * 2 : py;
+  // Dimmed rows at the bottom of each output group (the original's choice).
+  const int dim_rows = skip_line ? (py == 3 ? 2 : 1) : (py >= 2 ? 1 : 0);
+
+  for (int y = 0, yy = 0; y + src_step <= sh; y += src_step, yy += rows) {
+    const scrntype_t *src = src_buf + y * sw;
+    for (int x = 1; x <= sw; x++) {
+      scrntype_t c = src[x - 1];
+      t0[x] = A_OF_COLOR(c);
+      r0[x] = R_OF_COLOR(c);
+      g0[x] = G_OF_COLOR(c);
+      b0[x] = B_OF_COLOR(c);
+      r1[x] = r0[x] >> 3;
+      g1[x] = g0[x] >> 3;
+      b1[x] = b0[x] >> 3;
+    }
+    scrntype_t *bright = dst_buf + yy * dw;
+    scrntype_t *dim = dst_buf + (yy + rows - 1) * dw;
+    for (int x = 1, xx = 0; x <= sw; x++, xx += px) {
+      const uint32_t r = r1[x - 1] + r0[x] + r1[x + 1];
+      const uint32_t g = g1[x - 1] + g0[x] + g1[x + 1];
+      const uint32_t b = b1[x - 1] + b0[x] + b1[x + 1];
+      const uint32_t br = RGBF_BRIGHT(r), bg = RGBF_BRIGHT(g), bb = RGBF_BRIGHT(b);
+      const uint32_t dr = RGBF_DIM(r), dg = RGBF_DIM(g), db = RGBF_DIM(b);
+      if (px == 3) {
+        bright[xx + 0] = RGB_COLOR(32 + br, 0, 0);
+        bright[xx + 1] = RGB_COLOR(0, 32 + bg, 0);
+        bright[xx + 2] = RGB_COLOR(0, 0, 32 + bb);
+      } else if (px == 2) {
+        bright[xx + 0] = RGB_COLOR(32 + br, 32 + bg, 32 + bb);
+        bright[xx + 1] = RGB_COLOR(16 + dr, 16 + dg, 16 + db);
+      } else {
+        bright[xx + 0] = RGB_COLOR(32 + br, 32 + bg, 32 + bb);
+      }
+      if (dim_rows == 0) continue;
+      if (t0[x]) {
+        for (int i = 0; i < px; i++) dim[xx + i] = bright[xx + i];
+      } else if (px == 3) {
+        dim[xx + 0] = RGB_COLOR(32 + dr, 0, 0);
+        dim[xx + 1] = RGB_COLOR(0, 32 + dg, 0);
+        dim[xx + 2] = RGB_COLOR(0, 0, 32 + db);
+      } else if (px == 2) {
+        dim[xx + 0] = RGB_COLOR(32 + dr, 32 + dg, 32 + db);
+        dim[xx + 1] = RGB_COLOR(16 + dr, 16 + dg, 16 + db);
+      } else {
+        dim[xx + 0] = RGB_COLOR(32 + dr, 32 + dg, 32 + db);
+      }
+    }
+    for (int i = 1; i < rows - dim_rows; i++) {
+      memcpy(bright + i * dw, bright, dw * sizeof(scrntype_t));
+    }
+    if (dim_rows == 2) {
+      memcpy(dim - dw, dim, dw * sizeof(scrntype_t));
+    }
+  }
+}
+
+// Picks the texture the VM screen is drawn from this frame (the RGB-filtered
+// one when that filter is on) and sets its SDL scale mode.
+// pixel_w/h are the on-screen size in physical pixels. As in the original,
+// the filter runs at ceil(on-screen / VM size), here capped at x3; the GPU
+// scales the rest of the way. That remaining step uses nearest when it is an
+// exact integer ratio (stripes stay crisp) and linear otherwise, since
+// nearest would drop or double stripe columns unevenly.
+SDL_Texture *OSD::prepare_vm_screen_texture(float pixel_w, float pixel_h) {
+  SDL_Texture *tex = screen_texture;
+  if (config.filter_type == SCREEN_FILTER_RGB && vm_screen_buffer &&
+      vm_screen_width > 0 && vm_screen_height > 0 &&
+      vm_screen_width <= RGB_FILTER_MAX_WIDTH) {
+    // Small tolerance so an exact x2.0 doesn't round up to x3 on float noise.
+    int px = (int)SDL_ceilf(pixel_w / (float)vm_screen_width - 0.01f);
+    int py = (int)SDL_ceilf(pixel_h / (float)vm_screen_height - 0.01f);
+    px = SDL_clamp(px, 1, 3);
+    py = SDL_clamp(py, 1, 3);
+    const int fw = vm_screen_width * px;
+    const int fh = vm_screen_height * py;
+    if (!filter_texture || filter_width != fw || filter_height != fh) {
+      if (filter_texture) SDL_DestroyTexture(filter_texture);
+      filter_texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_XRGB8888,
+                                         SDL_TEXTUREACCESS_STREAMING, fw, fh);
+      filter_width = fw;
+      filter_height = fh;
+      filter_buffer.assign((size_t)fw * fh, 0);
+    }
+    if (filter_texture) {
+      apply_rgb_filter(vm_screen_buffer, vm_screen_width, vm_screen_height,
+                       screen_skip_line, px, py, filter_buffer.data());
+      SDL_UpdateTexture(filter_texture, NULL, filter_buffer.data(),
+                        fw * (int)sizeof(scrntype_t));
+      tex = filter_texture;
+      const float rx = pixel_w / (float)fw, ry = pixel_h / (float)fh;
+      const bool integer_ratio =
+          SDL_fabsf(rx - SDL_roundf(rx)) < 0.01f && SDL_roundf(rx) >= 1.0f &&
+          SDL_fabsf(ry - SDL_roundf(ry)) < 0.01f && SDL_roundf(ry) >= 1.0f;
+      SDL_SetTextureScaleMode(tex, integer_ratio ? SDL_SCALEMODE_NEAREST
+                                                 : SDL_SCALEMODE_LINEAR);
+      return tex;
+    }
+  }
+  SDL_ScaleMode mode = SDL_SCALEMODE_LINEAR;
+  if (config.screen_scale_mode == 0) mode = SDL_SCALEMODE_NEAREST;
+  else if (config.screen_scale_mode == 2) mode = SDL_SCALEMODE_PIXELART;
+  SDL_SetTextureScaleMode(tex, mode);
+  return tex;
+}
+
 int OSD::draw_screen() {
   // SDL_Renderer and the ImGui context are single-threaded. The debugger
   // thread (EMU::open_debugger) calls EMU::draw_screen() every REPL
@@ -1932,7 +2074,9 @@ int OSD::draw_screen() {
     SDL_FRect dest_rect = { draw_x, draw_y, draw_w, draw_h };
     vm_screen_rect = dest_rect;
     vm_screen_rect_valid = true;
-    SDL_RenderTexture(renderer, screen_texture, NULL, &dest_rect);
+    SDL_RenderTexture(renderer,
+                      prepare_vm_screen_texture(draw_w * fb_scale_x, draw_h * fb_scale_y),
+                      NULL, &dest_rect);
 
     // Closing a native file dialog does not hand key focus back to the main
     // window on macOS, so keys don't reach the VM until it is clicked.
@@ -3575,6 +3719,18 @@ bool OSD::draw_menu_contents() {
         if (ImGui::MenuItem("x2.0", NULL, config.window_scale_idx == 2)) { config.window_scale_idx = 2; update_window_scale(); }
         if (ImGui::MenuItem("x2.5", NULL, config.window_scale_idx == 3)) { config.window_scale_idx = 3; update_window_scale(); }
         if (ImGui::MenuItem("x3.0", NULL, config.window_scale_idx == 4)) { config.window_scale_idx = 4; update_window_scale(); }
+        ImGui::Separator();
+        if (ImGui::BeginMenu(Lang::ScreenFilter)) {
+          // One choice: an SDL scale mode, or the RGB filter (which picks its
+          // own scale mode). screen_scale_mode is kept while RGB is on so
+          // switching back restores it.
+          const bool rgb = config.filter_type == SCREEN_FILTER_RGB;
+          if (ImGui::MenuItem(Lang::ScaleNearest, NULL, !rgb && config.screen_scale_mode == 0)) { config.filter_type = SCREEN_FILTER_NONE; config.screen_scale_mode = 0; }
+          if (ImGui::MenuItem(Lang::ScaleLinear, NULL, !rgb && config.screen_scale_mode == 1)) { config.filter_type = SCREEN_FILTER_NONE; config.screen_scale_mode = 1; }
+          if (ImGui::MenuItem(Lang::ScalePixelArt, NULL, !rgb && config.screen_scale_mode == 2)) { config.filter_type = SCREEN_FILTER_NONE; config.screen_scale_mode = 2; }
+          if (ImGui::MenuItem(Lang::RgbFilter, NULL, rgb)) { config.filter_type = SCREEN_FILTER_RGB; }
+          ImGui::EndMenu();
+        }
         ImGui::Separator();
         if (ImGui::MenuItem(Lang::SaveScreenshot)) { show_screenshot_dialog(); }
         ImGui::EndMenu();

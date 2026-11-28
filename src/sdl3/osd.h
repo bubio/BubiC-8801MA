@@ -15,6 +15,10 @@
 #include <vector>
 #include <atomic>
 
+// config.filter_type (same values as the original win32 osd.h)
+#define SCREEN_FILTER_NONE	0
+#define SCREEN_FILTER_RGB	1
+
 struct ImGuiContext;
 
 // SDL3 specific definitions
@@ -98,6 +102,11 @@ private:
   int window_width, window_height;
   SDL_FRect vm_screen_rect;
   bool vm_screen_rect_valid;
+  // RGB filter output, sized to the VM screen times the filter scale.
+  SDL_Texture *filter_texture;
+  std::vector<scrntype_t> filter_buffer;
+  int filter_width, filter_height;
+  SDL_Texture *prepare_vm_screen_texture(float pixel_w, float pixel_h);
   SDL_Texture *mouse_icon_texture;
 
   // Sound
