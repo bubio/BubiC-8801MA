@@ -1502,8 +1502,16 @@ bool DISK::format_track_tmp(int trk, int side) {
     trim_buffer();
     trim_required = false;
   }
-  memset(buffer + DISK_BUFFER_SIZE, 0, sizeof(buffer) - DISK_BUFFER_SIZE);
+  // The old track's data stays where it is. Clear its sector count, or
+  // trim_buffer() and get_unstable_sector() would take it for unstable
+  // sectors of the track before it: trim_buffer() would copy it there, and
+  // every read of that track's first sector would get randomized bits.
   pair32_t offset;
+  offset.read_4bytes_le_from(buffer + 0x20 + trkside * 4);
+  if (IS_VALID_TRACK(offset.d) && offset.d + 6 <= sizeof(buffer)) {
+    buffer[offset.d + 4] = buffer[offset.d + 5] = 0;
+  }
+  memset(buffer + DISK_BUFFER_SIZE, 0, sizeof(buffer) - DISK_BUFFER_SIZE);
   offset.d = DISK_BUFFER_SIZE;
   offset.write_4bytes_le_to(buffer + 0x20 + trkside * 4);
 
