@@ -174,6 +174,8 @@ namespace Lang {
   static constexpr Msg KeyboardLayoutJIS = {"JIS", "JIS配列", "JIS布局", "JIS 배열", "JIS", "JIS", "JIS", "JIS"};
   static constexpr Msg SamplingFrequency = {"Sampling Frequency", "サンプリング周波数", "采样率", "샘플링 주파수", "Frecuencia de muestreo", "Fréquence d'échantillonnage", "Frequenza di campionamento", "Abtastrate"};
   static constexpr Msg AudioLatency = {"Audio Latency", "オーディオレイテンシ", "音频延迟", "오디오 지연", "Latencia de audio", "Latence audio", "Latenza audio", "Audiolatenz"};
+  static constexpr Msg RealtimeMix = {"Realtime Mix", "リアルタイムミックス", "实时混音", "실시간 믹스", "Mezcla en tiempo real", "Mixage en temps réel", "Mix in tempo reale", "Echtzeit-Mix"};
+  static constexpr Msg LightWeightMix = {"Light Weight Mix", "軽量ミックス", "轻量混音", "경량 믹스", "Mezcla ligera", "Mixage léger", "Mix leggero", "Leichtgewichtiger Mix"};
   static constexpr Msg MuteFM = {"Mute FM", "FM消音", "FM静音", "FM 음소거", "Silenciar FM", "Couper le son FM", "Silenzia FM", "FM stummschalten"};
   static constexpr Msg MuteSSG = {"Mute SSG", "SSG消音", "SSG静音", "SSG 음소거", "Silenciar SSG", "Couper le son SSG", "Silenzia SSG", "SSG stummschalten"};
   static constexpr Msg MuteADPCM = {"Mute ADPCM", "ADPCM消音", "ADPCM静音", "ADPCM 음소거", "Silenciar ADPCM", "Couper le son ADPCM", "Silenzia ADPCM", "ADPCM stummschalten"};
@@ -3980,6 +3982,15 @@ bool OSD::draw_menu_contents() {
             }
           }
           ImGui::EndMenu();
+        }
+        ImGui::Separator();
+        if (ImGui::MenuItem(Lang::RealtimeMix, NULL,
+                            config.sound_strict_rendering)) {
+          config.sound_strict_rendering = true;
+        }
+        if (ImGui::MenuItem(Lang::LightWeightMix, NULL,
+                            !config.sound_strict_rendering)) {
+          config.sound_strict_rendering = false;
         }
         ImGui::EndMenu();
       }

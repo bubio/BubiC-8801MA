@@ -64,7 +64,7 @@ ePC-8801MA（Common Source Project）の機能を基準に、BubiC-8801MA の対
 | 画面の回転 | × | |
 | RGB フィルタ | ○ | 「ホスト > 画面 > 画面フィルタ」。最大 x3 で掛け、残りの拡大は GPU |
 | サンプリング周波数・レイテンシ | ○ | |
-| Realtime Mix / Light Weight Mix | × | |
+| Realtime Mix / Light Weight Mix | ○ | 「ホスト > サウンド」 |
 | 音量（デバイス別） | △ | マスター音量と FM / SSG / ADPCM / リズムのミュートのみ |
 | ジョイスティック #1 / #2 の設定 | × | |
 | Joystick To Keyboard | △ | 割り当ては固定（十字キー・スティック・ボタン 1〜4） |
