@@ -127,6 +127,8 @@ typedef struct {
 	#endif
 	bool compress_state;
 	bool reset_on_dd;
+	// Restore the state saved at the last quit on launch.
+	bool resume_on_launch;
 	float cpu_power;
 	bool full_speed, drive_vm_in_opecode;
 	

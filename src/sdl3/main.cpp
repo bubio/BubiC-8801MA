@@ -36,6 +36,16 @@ int main(int argc, char *argv[]) {
   OSD *osd = emu->get_osd();
   LOG("OSD obtained: %p", (void*)osd);
 
+#ifdef USE_STATE
+  if (config.resume_on_launch) {
+    LOG("Restoring resume state...");
+    if (!emu->load_resume_state()) {
+      LOG("Failed to restore resume state");
+      osd->show_resume_failed_message();
+    }
+  }
+#endif
+
   LOG("Entering main loop...");
   int frame_count = 0;
   while (!osd->is_terminated()) {
@@ -56,6 +66,10 @@ int main(int argc, char *argv[]) {
   }
 
   LOG("Main loop exited after %d frames", frame_count);
+
+#ifdef USE_STATE
+  emu->save_resume_state();
+#endif
 
   LOG("Saving config...");
   save_config(create_local_path(_T("BubiC-8801MA.ini")));

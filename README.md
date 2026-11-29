@@ -102,6 +102,7 @@ CD-ROM software requires `CDBIOS.ROM` and **Device → Boot → N88-V2 mode**. C
 | To | Use |
 | --- | --- |
 | Save or restore an emulator state | **Control → Save / Load State...** |
+| Continue from where you quit on the next launch | **Host → System → Resume where you left off** |
 | Change the window scale, enter fullscreen, or save a screenshot | **Host → Screen** |
 | Change the keyboard layout or enable mouse input | **Host → Input**. Press `F12` to release the captured mouse. |
 | Debug either CPU or dump memory | **Debug → Debug Main CPU**, **Debug → Debug Sub CPU**, or **Debug → Dump Memory...** |

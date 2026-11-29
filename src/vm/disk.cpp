@@ -2958,7 +2958,62 @@ bool DISK::solid_to_d88(FILEIO *fio, int type, int ncyl, int nside, int nsec,
 
 #define STATE_VERSION 16
 
+bool DISK::is_file_stale_after_state_load() {
+  if (!inserted) {
+    return false;
+  }
+  if (!pre_state_inserted || pre_state_bank != file_bank ||
+      _tcsicmp(pre_state_path, orig_path) != 0) {
+    // the file could not be opened (or is a different one)
+    return true;
+  }
+  // The file still matches what the state was taken from.
+  if (pre_state_file_size == orig_file_size && pre_state_crc32 == orig_crc32) {
+    return false;
+  }
+  // The file holds the buffer as close() wrote it back at the last quit.
+  // close() first compacts the image if a track was formatted
+  // (trim_required) and stores the write-protect flag in byte 0x1a, so do
+  // the same on a copy and compare. The live buffer is left untouched.
+  if (get_crc32(buffer, file_size.d) == pre_state_crc32 &&
+      file_size.d == pre_state_file_size) {
+    return false;
+  }
+  uint8_t *saved = (uint8_t *)malloc(sizeof(buffer));
+  if (saved == NULL) {
+    return false; // keep the state rather than guess
+  }
+  memcpy(saved, buffer, sizeof(buffer));
+  const uint32_t saved_size = file_size.d;
+  if (trim_required) {
+    trim_buffer();
+  }
+  buffer[0x1a] = write_protected ? 0x10 : 0;
+  const bool same = (file_size.d == pre_state_file_size &&
+                     get_crc32(buffer, file_size.d) == pre_state_crc32);
+  memcpy(buffer, saved, sizeof(buffer));
+  file_size.d = saved_size;
+  free(saved);
+  return !same;
+}
+
+void DISK::discard_changes() {
+  trim_required = false;
+  orig_file_size = file_size.d;
+  buffer[0x1a] = write_protected ? 0x10 : 0;
+  orig_crc32 = get_crc32(buffer, file_size.d);
+}
+
 bool DISK::process_state(FILEIO *state_fio, bool loading) {
+  if (loading) {
+    pre_state_inserted = inserted;
+    if (inserted) {
+      my_tcscpy_s(pre_state_path, _MAX_PATH, orig_path);
+      pre_state_bank = file_bank;
+      pre_state_file_size = orig_file_size;
+      pre_state_crc32 = orig_crc32;
+    }
+  }
   if (!state_fio->StateCheckUint32(STATE_VERSION)) {
     return false;
   }

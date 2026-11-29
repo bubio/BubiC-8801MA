@@ -2393,47 +2393,51 @@ bool EMU::create_blank_floppy_disk(const _TCHAR *file_path, uint8_t type) {
   return true;
 }
 
+void EMU::scan_d88_banks(int drv, const _TCHAR *file_path, int bank) {
+  d88_file[drv].bank_num = 0;
+  d88_file[drv].cur_bank = -1;
+
+  if (check_file_extension(file_path, _T(".d88")) ||
+      check_file_extension(file_path, _T(".d8e")) ||
+      check_file_extension(file_path, _T(".d77")) ||
+      check_file_extension(file_path, _T(".1dd"))) {
+    FILEIO *fio = new FILEIO();
+    if (fio->Fopen(file_path, FILEIO_READ_BINARY)) {
+      try {
+        fio->Fseek(0, FILEIO_SEEK_END);
+        uint32_t file_size = fio->Ftell(), file_offset = 0;
+        while (file_offset + 0x2b0 <= file_size &&
+               d88_file[drv].bank_num < MAX_D88_BANKS) {
+          fio->Fseek(file_offset, FILEIO_SEEK_SET);
+#ifdef _UNICODE
+          char tmp[18];
+          fio->Fread(tmp, 17, 1);
+          tmp[17] = 0;
+          MultiByteToWideChar(CP_ACP, 0, tmp, -1,
+                              d88_file[drv].disk_name[d88_file[drv].bank_num],
+                              18);
+#else
+          fio->Fread(d88_file[drv].disk_name[d88_file[drv].bank_num], 17, 1);
+          d88_file[drv].disk_name[d88_file[drv].bank_num][17] = 0;
+#endif
+          fio->Fseek(file_offset + 0x1c, SEEK_SET);
+          file_offset += fio->FgetUint32_LE();
+          d88_file[drv].bank_num++;
+        }
+        my_tcscpy_s(d88_file[drv].path, _MAX_PATH, file_path);
+        d88_file[drv].cur_bank = bank;
+      } catch (...) {
+        d88_file[drv].bank_num = 0;
+      }
+      fio->Fclose();
+    }
+    delete fio;
+  }
+}
+
 void EMU::open_floppy_disk(int drv, const _TCHAR *file_path, int bank) {
   if (drv < USE_FLOPPY_DISK) {
-    d88_file[drv].bank_num = 0;
-    d88_file[drv].cur_bank = -1;
-
-    if (check_file_extension(file_path, _T(".d88")) ||
-        check_file_extension(file_path, _T(".d8e")) ||
-        check_file_extension(file_path, _T(".d77")) ||
-        check_file_extension(file_path, _T(".1dd"))) {
-      FILEIO *fio = new FILEIO();
-      if (fio->Fopen(file_path, FILEIO_READ_BINARY)) {
-        try {
-          fio->Fseek(0, FILEIO_SEEK_END);
-          uint32_t file_size = fio->Ftell(), file_offset = 0;
-          while (file_offset + 0x2b0 <= file_size &&
-                 d88_file[drv].bank_num < MAX_D88_BANKS) {
-            fio->Fseek(file_offset, FILEIO_SEEK_SET);
-#ifdef _UNICODE
-            char tmp[18];
-            fio->Fread(tmp, 17, 1);
-            tmp[17] = 0;
-            MultiByteToWideChar(CP_ACP, 0, tmp, -1,
-                                d88_file[drv].disk_name[d88_file[drv].bank_num],
-                                18);
-#else
-            fio->Fread(d88_file[drv].disk_name[d88_file[drv].bank_num], 17, 1);
-            d88_file[drv].disk_name[d88_file[drv].bank_num][17] = 0;
-#endif
-            fio->Fseek(file_offset + 0x1c, SEEK_SET);
-            file_offset += fio->FgetUint32_LE();
-            d88_file[drv].bank_num++;
-          }
-          my_tcscpy_s(d88_file[drv].path, _MAX_PATH, file_path);
-          d88_file[drv].cur_bank = bank;
-        } catch (...) {
-          d88_file[drv].bank_num = 0;
-        }
-        fio->Fclose();
-      }
-      delete fio;
-    }
+    scan_d88_banks(drv, file_path, bank);
     if (vm->is_floppy_disk_inserted(drv)) {
       vm->close_floppy_disk(drv);
       // wait 0.5sec
@@ -3123,7 +3127,8 @@ void EMU::save_state(const _TCHAR *file_path) {
   delete fio;
 }
 
-void EMU::load_state(const _TCHAR *file_path) {
+bool EMU::load_state(const _TCHAR *file_path) {
+  bool result = true;
   if (FILEIO::IsFileExisting(file_path)) {
 #ifdef USE_AUTO_KEY
     stop_auto_key();
@@ -3134,9 +3139,11 @@ void EMU::load_state(const _TCHAR *file_path) {
     if (!load_state_tmp(file_path)) {
       out_debug_log(_T("failed to load state file\n"));
       load_state_tmp(create_local_path(_T("$temp$.sta")));
+      result = false;
     }
     FILEIO::RemoveFile(create_local_path(_T("$temp$.sta")));
   }
+  return result;
 }
 
 bool EMU::load_state_tmp(const _TCHAR *file_path) {
@@ -3267,5 +3274,60 @@ bool EMU::load_state_tmp(const _TCHAR *file_path) {
 
 const _TCHAR *EMU::state_file_path(int num) {
   return create_local_path(_T("%s.sta%d"), _T(CONFIG_NAME), num);
+}
+
+const _TCHAR *EMU::resume_state_file_path() {
+  return create_local_path(_T("%s.resume.sta"), _T(CONFIG_NAME));
+}
+
+void EMU::save_resume_state() {
+  if (!config.resume_on_launch) {
+    return;
+  }
+#ifdef USE_DEBUGGER
+  // The debugger thread drives the CPU while it is open; stop it first so
+  // the state is taken between instructions.
+  close_debugger();
+#endif
+  save_state(resume_state_file_path());
+}
+
+bool EMU::load_resume_state() {
+  const _TCHAR *path = resume_state_file_path();
+  if (!FILEIO::IsFileExisting(path)) {
+    return true;
+  }
+  if (!load_state(path)) {
+    _TCHAR bak_path[_MAX_PATH];
+    my_stprintf_s(bak_path, _MAX_PATH, _T("%s.bak"), path);
+    FILEIO::RemoveFile(bak_path);
+    FILEIO::RenameFile(path, bak_path);
+    return false;
+  }
+#ifdef USE_FLOPPY_DISK
+  // The state carries the whole disk image. If the file was edited or
+  // replaced after the last quit, the file wins: writing the old buffer
+  // back at the next eject would silently undo those edits.
+  for (int drv = 0; drv < USE_FLOPPY_DISK; drv++) {
+    if (!vm->is_floppy_disk_stale_after_state_load(drv)) {
+      continue;
+    }
+    out_debug_log(_T("FD%d: image file changed since the resume state\n"),
+                  drv + BASE_FLOPPY_DISK_NUM);
+    vm->discard_floppy_disk_changes(drv);
+    vm->close_floppy_disk(drv);
+    vm->open_floppy_disk(drv, floppy_disk_status[drv].path,
+                         floppy_disk_status[drv].bank);
+    if (vm->is_floppy_disk_inserted(drv)) {
+      scan_d88_banks(drv, floppy_disk_status[drv].path,
+                     floppy_disk_status[drv].bank);
+    } else {
+      d88_file[drv].bank_num = 0;
+      d88_file[drv].cur_bank = -1;
+      clear_media_status(&floppy_disk_status[drv]);
+    }
+  }
+#endif
+  return true;
 }
 #endif

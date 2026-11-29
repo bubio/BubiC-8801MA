@@ -96,6 +96,16 @@ namespace Lang {
   static constexpr Msg StopPaste = {"Stop Pasting", "貼り付け停止", "停止粘贴", "붙여넣기 중지", "Detener pegado", "Arrêter le collage", "Interrompi incolla", "Einfügen stoppen"};
   static constexpr Msg RomajiToKana = {"Romaji to Kana", "ローマ字かな変換", "罗马字转假名", "로마자 카나 변환", "Romaji a Kana", "Romaji vers Kana", "Romaji in Kana", "Romaji zu Kana"};
   static constexpr Msg System = {"System", "システム", "系统", "시스템", "Sistema", "Système", "Sistema", "System"};
+  static constexpr Msg ResumeOnLaunch = {"Resume where you left off", "前回の状態から再開", "从上次的状态继续", "이전 상태에서 재개", "Reanudar donde lo dejaste", "Reprendre là où vous vous étiez arrêté", "Riprendi da dove avevi lasciato", "Dort fortsetzen, wo du aufgehört hast"};
+  static constexpr Msg ResumeFailed = {
+      "Could not resume the previous session. It was kept as pc8801ma.resume.sta.bak.",
+      "前回の状態から再開できませんでした。前回の状態は pc8801ma.resume.sta.bak として残してあります。",
+      "无法从上次的状态继续。上次的状态已保留为 pc8801ma.resume.sta.bak。",
+      "이전 상태에서 재개하지 못했습니다. 이전 상태는 pc8801ma.resume.sta.bak 으로 남겨 두었습니다.",
+      "No se pudo reanudar la sesión anterior. Se conservó como pc8801ma.resume.sta.bak.",
+      "Impossible de reprendre la session précédente. Elle a été conservée sous pc8801ma.resume.sta.bak.",
+      "Impossibile riprendere la sessione precedente. È stata conservata come pc8801ma.resume.sta.bak.",
+      "Die vorherige Sitzung konnte nicht fortgesetzt werden. Sie wurde als pc8801ma.resume.sta.bak aufbewahrt."};
   static constexpr Msg ResetOnDD = {"Reset on D&D", "D&D時にリセット", "拖放时重置", "D&D시 초기화", "Reiniciar al arrastrar y soltar", "Réinitialiser au glisser-déposer", "Reset al trascinamento", "Zurücksetzen bei Drag & Drop"};
   static constexpr Msg SaveState = {"Save State", "状態保存", "保存存档", "상태 저장", "Guardar estado", "Sauvegarder l'état", "Salva stato", "Zustand speichern"};
   static constexpr Msg LoadState = {"Load State", "状態復元", "读取存档", "상태 불러오기", "Cargar estado", "Charger l'état", "Carica stato", "Zustand laden"};
@@ -2953,6 +2963,10 @@ void OSD::open_message_box(const _TCHAR *text) {
                            window);
 }
 
+void OSD::show_resume_failed_message() {
+  open_message_box((const char *)Lang::ResumeFailed);
+}
+
 void OSD::initialize_console() {}
 void OSD::release_console() {}
 
@@ -3996,6 +4010,9 @@ bool OSD::draw_menu_contents() {
       }
       if (ImGui::BeginMenu(Lang::System)) {
         ImGui::MenuItem(Lang::ResetOnDD, NULL, &config.reset_on_dd);
+#ifdef USE_STATE
+        ImGui::MenuItem(Lang::ResumeOnLaunch, NULL, &config.resume_on_launch);
+#endif
         ImGui::EndMenu();
       }
       ImGui::EndMenu();
