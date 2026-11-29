@@ -1372,6 +1372,7 @@ void EMU::set_auto_key_list(char *buf, int size) {
   bool prev_caps = false;
   bool prev_kana = false;
 #endif
+  const bool initial_kana = prev_kana;
   auto_key_buffer->clear();
 
   for (int i = 0; i < size; i++) {
@@ -1419,8 +1420,9 @@ void EMU::set_auto_key_list(char *buf, int size) {
       }
     }
   }
-  // release kana lock
-  if (prev_kana) {
+  // restore the kana lock state from before the paste, so the romaji-to-kana
+  // engine (which assumes kana lock stays on) isn't left out of sync
+  if (prev_kana != initial_kana) {
     auto_key_buffer->write(0x15);
   }
 #if defined(USE_AUTO_KEY_CAPS_LOCK)
@@ -1530,20 +1532,6 @@ void EMU::set_auto_key_char(char code) {
   }
 }
 
-void EMU::start_auto_key() {
-  auto_key_phase = 1;
-  auto_key_shift = 0;
-  osd->now_auto_key = true;
-}
-
-void EMU::stop_auto_key() {
-  if (auto_key_shift) {
-    osd->key_up_native(VK_LSHIFT);
-  }
-  auto_key_phase = auto_key_shift = 0;
-  osd->now_auto_key = false;
-}
-
 #ifndef USE_AUTO_KEY_SHIFT
 #define USE_AUTO_KEY_SHIFT 0
 #endif
@@ -1551,13 +1539,37 @@ void EMU::stop_auto_key() {
 #define VK_LSHIFT 0xA0
 #endif
 
+void EMU::start_auto_key() {
+  auto_key_phase = 1;
+  auto_key_shift = 0;
+  osd->now_auto_key = true;
+}
+
+void EMU::stop_auto_key() {
+  // update_auto_key() holds the key at the buffer head from its key-down
+  // phase until its key-up phase; release it too, or the VM sees it stuck
+  // down and auto-repeats it.
+  if (auto_key_phase > 3 + USE_AUTO_KEY_SHIFT &&
+      auto_key_phase <= USE_AUTO_KEY + USE_AUTO_KEY_SHIFT &&
+      auto_key_buffer && !auto_key_buffer->empty()) {
+    osd->key_up_native(auto_key_buffer->read_not_remove(0) & 0xff);
+  }
+  if (auto_key_shift) {
+    osd->key_up_native(VK_LSHIFT);
+  }
+  auto_key_phase = auto_key_shift = 0;
+  osd->now_auto_key = false;
+}
+
 void EMU::update_auto_key() {
   switch (auto_key_phase) {
   case 1:
     if (auto_key_buffer && !auto_key_buffer->empty()) {
       // update shift key status
       int shift = auto_key_buffer->read_not_remove(0) & 0x100;
-      if (shift && !auto_key_shift) {
+      // re-assert shift for every shifted key, not only on transitions:
+      // the host may have released it meanwhile (focus loss, menu open)
+      if (shift) {
         osd->key_down_native(VK_LSHIFT, false);
       } else if (!shift && auto_key_shift) {
         osd->key_up_native(VK_LSHIFT);

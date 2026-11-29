@@ -131,6 +131,8 @@ private:
   void load_font();
   void draw_menu();
   bool draw_menu_contents();
+  void start_paste();
+  void stop_paste();
   void draw_status_bar();
 
   // FPS tracking

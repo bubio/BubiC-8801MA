@@ -1,6 +1,7 @@
 #include "osd.h"
 #include "../config.h"
 #include "../emu.h"
+#include "../fifo.h"
 #include "../fileio.h"
 #include "../vm/event.h"
 #include <SDL3/SDL.h>
@@ -91,6 +92,8 @@ namespace Lang {
   static constexpr Msg Control = {"Control", "コントロール", "控制", "컨트롤", "Control", "Contrôle", "Controllo", "Steuerung"};
   static constexpr Msg Reset = {"Reset", "リセット", "重置", "초기화", "Reiniciar", "Réinitialiser", "Reset", "Zurücksetzen"};
   static constexpr Msg FullSpeed = {"Uncapped", "リミッター解除", "解除限制", "제한 해제", "Sin límite", "Sans limite", "Senza limite", "Unbegrenzt"};
+  static constexpr Msg Paste = {"Paste", "貼り付け", "粘贴", "붙여넣기", "Pegar", "Coller", "Incolla", "Einfügen"};
+  static constexpr Msg StopPaste = {"Stop Pasting", "貼り付け停止", "停止粘贴", "붙여넣기 중지", "Detener pegado", "Arrêter le collage", "Interrompi incolla", "Einfügen stoppen"};
   static constexpr Msg RomajiToKana = {"Romaji to Kana", "ローマ字かな変換", "罗马字转假名", "로마자 카나 변환", "Romaji a Kana", "Romaji vers Kana", "Romaji in Kana", "Romaji zu Kana"};
   static constexpr Msg System = {"System", "システム", "系统", "시스템", "Sistema", "Système", "Sistema", "System"};
   static constexpr Msg ResetOnDD = {"Reset on D&D", "D&D時にリセット", "拖放时重置", "D&D시 초기화", "Reiniciar al arrastrar y soltar", "Réinitialiser au glisser-déposer", "Reset al trascinamento", "Zurücksetzen bei Drag & Drop"};
@@ -3388,6 +3391,101 @@ void OSD::release_mouse_icon() {
   }
 }
 
+// Converts clipboard text (UTF-8) into the 1-byte JIS X 0201 text that
+// EMU::set_auto_key_list() types in. Full-width ASCII and kana are folded to
+// their half-width forms (dakuten split off as a separate character), line
+// breaks become CR, and anything the PC-8801 keyboard can't type is dropped.
+static std::string utf8_to_auto_key_text(const char *utf8) {
+  // U+30A1..U+30F6 (katakana; hiragana is mapped onto it). Low byte is the
+  // half-width code, bit 8 appends ﾞ, bit 9 appends ﾟ.
+  static const uint16_t kKatakana[] = {
+      0xa7, 0xb1, 0xa8, 0xb2, 0xa9, 0xb3, 0xaa, 0xb4, 0xab, 0xb5, // ァ..オ
+      0xb6, 0x1b6, 0xb7, 0x1b7, 0xb8, 0x1b8, 0xb9, 0x1b9, 0xba, 0x1ba, // カ..ゴ
+      0xbb, 0x1bb, 0xbc, 0x1bc, 0xbd, 0x1bd, 0xbe, 0x1be, 0xbf, 0x1bf, // サ..ゾ
+      0xc0, 0x1c0, 0xc1, 0x1c1, 0xaf, 0xc2, 0x1c2, 0xc3, 0x1c3, 0xc4, 0x1c4, // タ..ド
+      0xc5, 0xc6, 0xc7, 0xc8, 0xc9, // ナ..ノ
+      0xca, 0x1ca, 0x2ca, 0xcb, 0x1cb, 0x2cb, 0xcc, 0x1cc, 0x2cc, // ハ..プ
+      0xcd, 0x1cd, 0x2cd, 0xce, 0x1ce, 0x2ce, // ヘ..ポ
+      0xcf, 0xd0, 0xd1, 0xd2, 0xd3, // マ..モ
+      0xac, 0xd4, 0xad, 0xd5, 0xae, 0xd6, // ャ..ヨ
+      0xd7, 0xd8, 0xd9, 0xda, 0xdb, // ラ..ロ
+      0xdc, 0xdc, 0xb2, 0xb4, 0xa6, 0xdd, 0x1b3, 0xb6, 0xb9, // ヮ..ヶ
+  };
+  static_assert(sizeof(kKatakana) / sizeof(kKatakana[0]) == 0x30f6 - 0x30a1 + 1,
+                "katakana table size");
+  std::string out;
+  const unsigned char *p = (const unsigned char *)utf8;
+  while (*p) {
+    uint32_t c;
+    int len;
+    if (p[0] < 0x80) { c = p[0]; len = 1; }
+    else if ((p[0] & 0xe0) == 0xc0) { c = p[0] & 0x1f; len = 2; }
+    else if ((p[0] & 0xf0) == 0xe0) { c = p[0] & 0x0f; len = 3; }
+    else if ((p[0] & 0xf8) == 0xf0) { c = p[0] & 0x07; len = 4; }
+    else { p++; continue; }
+    int i = 1;
+    for (; i < len && (p[i] & 0xc0) == 0x80; i++) {
+      c = (c << 6) | (p[i] & 0x3f);
+    }
+    p += i;
+    if (i < len) continue; // truncated sequence
+
+    if (c >= 0xff01 && c <= 0xff5e) c -= 0xfee0; // full-width ASCII
+    else if (c == 0x3000) c = ' ';
+    else if (c == 0xa5 || c == 0xffe5) c = '\\'; // yen sign
+    else if (c >= 0x3041 && c <= 0x3096) c += 0x60; // hiragana -> katakana
+
+    if (c == '\r') {
+      out += '\r';
+      if (*p == '\n') p++;
+    } else if (c == '\n') {
+      out += '\r';
+    } else if (c == '\t' || (c >= 0x20 && c <= 0x7e)) {
+      out += (char)c;
+    } else if (c >= 0xff61 && c <= 0xff9f) {
+      out += (char)(c - 0xff61 + 0xa1); // half-width kana
+    } else if (c >= 0x30a1 && c <= 0x30f6) {
+      uint16_t k = kKatakana[c - 0x30a1];
+      out += (char)(k & 0xff);
+      if (k & 0x100) out += (char)0xde;
+      if (k & 0x200) out += (char)0xdf;
+    } else {
+      switch (c) {
+      case 0x3001: out += (char)0xa4; break; // 、
+      case 0x3002: out += (char)0xa1; break; // 。
+      case 0x300c: out += (char)0xa2; break; // 「
+      case 0x300d: out += (char)0xa3; break; // 」
+      case 0x30fb: out += (char)0xa5; break; // ・
+      case 0x30fc: out += (char)0xb0; break; // ー
+      case 0x309b: out += (char)0xde; break; // ゛
+      case 0x309c: out += (char)0xdf; break; // ゜
+      default: break;
+      }
+    }
+  }
+  return out;
+}
+
+void OSD::start_paste() {
+  if (!emu || !SDL_HasClipboardText()) return;
+  char *text = SDL_GetClipboardText();
+  if (!text) return;
+  std::string buf = utf8_to_auto_key_text(text);
+  SDL_free(text);
+  if (buf.empty()) return;
+  emu->stop_auto_key();
+  emu->set_auto_key_list(&buf[0], (int)buf.size());
+  emu->start_auto_key();
+}
+
+void OSD::stop_paste() {
+  if (!emu) return;
+  emu->stop_auto_key();
+  // Drop what's left, or the next romaji keystroke (which restarts auto-key
+  // playback) would resume typing the rest of the pasted text.
+  emu->get_auto_key_buffer()->clear();
+}
+
 bool OSD::draw_menu_contents() {
     bool menu_tree_open = false;
     if (ImGui::BeginMenu(Lang::Control)) {
@@ -3405,6 +3503,13 @@ bool OSD::draw_menu_contents() {
       if (ImGui::MenuItem("CPU x16", NULL, config.cpu_power == 16.0f)) { config.cpu_power = 16.0f; if(vm) vm->update_config(); }
       if (ImGui::MenuItem(Lang::FullSpeed, NULL, config.full_speed)) { config.full_speed = !config.full_speed; }
       ImGui::Separator();
+      if (ImGui::MenuItem(Lang::Paste, NULL, false, emu != NULL)) {
+        start_paste();
+      }
+      if (ImGui::MenuItem(Lang::StopPaste, NULL, false,
+                          emu && emu->is_auto_key_running())) {
+        stop_paste();
+      }
       if (ImGui::MenuItem(Lang::RomajiToKana, NULL, config.romaji_to_kana)) {
         // EMU::key_char only runs its start/end (1/0) handling while
         // config.romaji_to_kana reads true, so the flag must still be true
