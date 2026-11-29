@@ -283,6 +283,7 @@ public:
 
   // Console (Debug Main CPU / Debug Sub CPU support)
   void open_message_box(const _TCHAR *text);
+  void show_resume_failed_message();
   void open_console(int width, int height, const char *title);
   void close_console();
   void write_console(const char *buffer, unsigned int length);

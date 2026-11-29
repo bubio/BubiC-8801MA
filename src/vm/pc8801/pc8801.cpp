@@ -1151,6 +1151,22 @@ bool VM::is_floppy_disk_connected(int drv)
 	return (handler != NULL);
 }
 
+bool VM::is_floppy_disk_stale_after_state_load(int drv)
+{
+	DISK *handler = get_floppy_disk_handler(drv);
+	
+	return handler != NULL && handler->is_file_stale_after_state_load();
+}
+
+void VM::discard_floppy_disk_changes(int drv)
+{
+	DISK *handler = get_floppy_disk_handler(drv);
+	
+	if(handler != NULL) {
+		handler->discard_changes();
+	}
+}
+
 bool VM::is_floppy_disk_inserted(int drv)
 {
 	DISK *handler = get_floppy_disk_handler(drv);

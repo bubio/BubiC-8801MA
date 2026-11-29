@@ -64,6 +64,13 @@ private:
 	uint32_t orig_file_size;
 	uint32_t orig_crc32;
 	bool trim_required;
+	// The image as restore_media() opened it from the file just before
+	// process_state() replaced the buffer (see is_file_stale_after_state_load).
+	bool pre_state_inserted;
+	_TCHAR pre_state_path[_MAX_PATH];
+	int pre_state_bank;
+	uint32_t pre_state_file_size;
+	uint32_t pre_state_crc32;
 	
 	bool is_d8e_image;
 	bool is_1dd_image;
@@ -112,6 +119,7 @@ public:
 #endif
 	{
 		inserted = ejected = write_protected = changed = false;
+		pre_state_inserted = false;
 		is_special_disk = 0;
 		file_size.d = 0;
 		sector_size.sd = sector_num.sd = 0;
@@ -232,6 +240,11 @@ public:
 	
 	// state
 	bool process_state(FILEIO* state_fio, bool loading);
+	// After a state load: true when the image file no longer matches the
+	// loaded buffer (edited, replaced or gone since the state was saved).
+	bool is_file_stale_after_state_load();
+	// Drop the buffer's unsaved changes so close() does not write it back.
+	void discard_changes();
 	
 	// device name
 	void set_device_name(const _TCHAR* format, ...)

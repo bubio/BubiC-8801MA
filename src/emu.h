@@ -447,6 +447,8 @@ public:
   } d88_file[USE_FLOPPY_DISK];
   bool create_blank_floppy_disk(const _TCHAR *file_path, uint8_t type);
   void open_floppy_disk(int drv, const _TCHAR *file_path, int bank);
+  // Fill d88_file[drv] with the bank names of a .d88 image.
+  void scan_d88_banks(int drv, const _TCHAR *file_path, int bank);
   void close_floppy_disk(int drv);
   bool is_floppy_disk_connected(int drv);
   bool is_floppy_disk_inserted(int drv);
@@ -528,8 +530,17 @@ public:
   // state
 #ifdef USE_STATE
   void save_state(const _TCHAR *file_path);
-  void load_state(const _TCHAR *file_path);
+  // false when the file exists but could not be loaded (the previous
+  // state is put back).
+  bool load_state(const _TCHAR *file_path);
   const _TCHAR *state_file_path(int num);
+  // Resume: while config.resume_on_launch is on, written on quit and
+  // restored on launch.
+  const _TCHAR *resume_state_file_path();
+  void save_resume_state();
+  // false when the resume file could not be loaded; it is then renamed to
+  // *.bak so the next quit does not overwrite it.
+  bool load_resume_state();
 #endif
 #ifdef OSD_QT
   // New APIs

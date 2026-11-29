@@ -508,6 +508,8 @@ public:
 	void close_floppy_disk(int drv);
 	bool is_floppy_disk_connected(int drv);
 	bool is_floppy_disk_inserted(int drv);
+	bool is_floppy_disk_stale_after_state_load(int drv);
+	void discard_floppy_disk_changes(int drv);
 	void is_floppy_disk_protected(int drv, bool value);
 	bool is_floppy_disk_protected(int drv);
 	uint32_t is_floppy_disk_accessed();

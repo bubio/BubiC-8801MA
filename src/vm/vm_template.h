@@ -126,6 +126,8 @@ public:
 	virtual bool is_compact_disc_connected(int drv) { return true; }
 	
 	virtual bool is_floppy_disk_inserted(int drv) { return false; }
+	virtual bool is_floppy_disk_stale_after_state_load(int drv) { return false; }
+	virtual void discard_floppy_disk_changes(int drv) {}
 	virtual bool is_quick_disk_inserted(int drv) { return false; }
 	virtual bool is_hard_disk_inserted(int drv) { return false; }
 	virtual bool is_compact_disc_inserted(int drv) { return false; }
