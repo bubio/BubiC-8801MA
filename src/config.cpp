@@ -96,6 +96,8 @@ void initialize_config()
 	#endif
 	#if defined(USE_SCANLINE)
 		config.scan_line_auto = true;
+		// first launch (no ini): match what auto mode picks for the default monitor
+		config.scan_line = (config.monitor_type == 0);
 	#endif
 	#if defined(USE_PRINTER_TYPE) && defined(PRINTER_TYPE_DEFAULT)
 		config.printer_type = PRINTER_TYPE_DEFAULT;

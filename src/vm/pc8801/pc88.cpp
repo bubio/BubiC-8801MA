@@ -566,8 +566,9 @@ void PC88::initialize() {
   register_event(this, EVENT_BEEP, 1000000.0 / 4800.0, true, NULL);
 
 #if defined(PC8801_VARIANT)
-  // hack to update config.scan_line at first
-  hireso = !(config.monitor_type == 0);
+  // match the loaded monitor type so the first reset() does not treat it as
+  // a change and overwrite the persisted config.scan_line via scan_line_auto
+  hireso = (config.monitor_type == 0);
 #else
   hireso = false;
 #endif
