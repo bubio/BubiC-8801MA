@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(BubiC-8801MA VERSION 1.2.0 LANGUAGES CXX)
+project(BubiC-8801MA VERSION 1.2.1 LANGUAGES CXX)
 
 if(APPLE)
     set(CMAKE_OSX_DEPLOYMENT_TARGET "13.0" CACHE STRING "Minimum macOS deployment target" FORCE)
@@ -307,4 +307,30 @@ if(WIN32)
         DISABLE_ZLIB
         WIN32_LEAN_AND_MEAN
     )
+endif()
+
+# =====================================
+# Tests (ctest)
+# Windows では未検証のため既定で無効
+# =====================================
+if(WIN32)
+    option(BUBIC_BUILD_TESTS "Build unit tests" OFF)
+else()
+    option(BUBIC_BUILD_TESTS "Build unit tests" ON)
+endif()
+
+if(BUBIC_BUILD_TESTS)
+    enable_testing()
+
+    # DISK を EMU なしで動かすため _ANY2D88 でビルドする
+    add_executable(disk_reopen_test
+        tests/disk_reopen_test.cpp
+        src/vm/disk.cpp
+        src/common.cpp
+        src/fileio.cpp
+    )
+    target_include_directories(disk_reopen_test PRIVATE src src/vm)
+    target_compile_definitions(disk_reopen_test PRIVATE _ANY2D88)
+    add_test(NAME disk_reopen_test COMMAND disk_reopen_test
+             WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 endif()

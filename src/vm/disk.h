@@ -71,6 +71,11 @@ private:
 	int pre_state_bank;
 	uint32_t pre_state_file_size;
 	uint32_t pre_state_crc32;
+	// The whole image file as open() read it, to tell whether it has been
+	// rewritten by another program since (see open()).
+	bool opened_file_valid;
+	uint32_t opened_file_size;
+	uint32_t opened_file_crc32;
 	
 	bool is_d8e_image;
 	bool is_1dd_image;
@@ -120,6 +125,7 @@ public:
 	{
 		inserted = ejected = write_protected = changed = false;
 		pre_state_inserted = false;
+		opened_file_valid = false;
 		is_special_disk = 0;
 		file_size.d = 0;
 		sector_size.sd = sector_num.sd = 0;

@@ -118,11 +118,44 @@ static const fd_format_t fd_formats[] = {
 
 #define IS_VALID_TRACK(offset) ((offset) >= 0x20 && (offset) < sizeof(buffer))
 
+// CRC32 of the whole file, for telling whether it changed on disk.
+static bool get_file_crc32(const _TCHAR *file_path, uint32_t *size,
+                           uint32_t *crc) {
+  FILEIO *fio = new FILEIO();
+  bool result = false;
+  if (fio->Fopen(file_path, FILEIO_READ_BINARY)) {
+    long length = fio->FileLength();
+    uint8_t *data = (uint8_t *)malloc(length > 0 ? length : 1);
+    if (data != NULL) {
+      fio->Fseek(0, FILEIO_SEEK_SET);
+      if (length == 0 || fio->Fread(data, length, 1) == 1) {
+        *size = (uint32_t)length;
+        *crc = get_crc32(data, (int)length);
+        result = true;
+      }
+      free(data);
+    }
+    fio->Fclose();
+  }
+  delete fio;
+  return result;
+}
+
 void DISK::open(const _TCHAR *file_path, int bank) {
   // check current disk image
   if (inserted) {
     if (_tcsicmp(orig_path, file_path) == 0 && file_bank == bank) {
-      return;
+      // Opening the same image again keeps the buffer, unless another
+      // program rewrote the file since it was read: then the file wins,
+      // and the buffer's own changes are dropped rather than written over
+      // the new file by close().
+      uint32_t size, crc;
+      if (!opened_file_valid ||
+          !get_file_crc32(file_path, &size, &crc) ||
+          (size == opened_file_size && crc == opened_file_crc32)) {
+        return;
+      }
+      discard_changes();
     }
     close();
   }
@@ -132,6 +165,8 @@ void DISK::open(const _TCHAR *file_path, int bank) {
   memset(buffer, 0, sizeof(buffer));
   file_bank = 0;
   write_protected = false;
+  opened_file_valid =
+      get_file_crc32(file_path, &opened_file_size, &opened_file_crc32);
   media_type = MEDIA_TYPE_UNK;
   is_special_disk = 0;
   is_d8e_image = is_1dd_image = is_solid_image = is_fdi_image = false;
