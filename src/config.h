@@ -103,6 +103,9 @@ typedef struct {
 	#if defined(USE_SHARED_DLL) || defined(USE_SOUND_TYPE)
 		int sound_type;
 	#endif
+	#if defined(USE_EXRAM_BANKS)
+		int exram_banks; // 32KB banks of extended RAM: 0 (none), 4, 8 or 16
+	#endif
 	#if defined(USE_SHARED_DLL) || defined(USE_MONITOR_TYPE)
 		int monitor_type;
 	#endif

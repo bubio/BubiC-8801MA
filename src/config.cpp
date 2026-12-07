@@ -91,6 +91,9 @@ void initialize_config()
 	#if defined(USE_SOUND_TYPE) && defined(SOUND_TYPE_DEFAULT)
 		config.sound_type = SOUND_TYPE_DEFAULT;
 	#endif
+	#if defined(USE_EXRAM_BANKS)
+		config.exram_banks = PC88_EXRAM_BANKS_DEFAULT;
+	#endif
 	#if defined(USE_MONITOR_TYPE) && defined(MONITOR_TYPE_DEFAULT)
 		config.monitor_type = MONITOR_TYPE_DEFAULT;
 	#endif
@@ -250,6 +253,13 @@ void load_config(const _TCHAR* config_path)
 	}
 	#ifdef USE_SOUND_TYPE
 		config.sound_type = MyGetPrivateProfileInt(_T("Control"), _T("SoundType"), config.sound_type, config_path);
+	#endif
+	#ifdef USE_EXRAM_BANKS
+		config.exram_banks = MyGetPrivateProfileInt(_T("Control"), _T("ExtRamBanks"), config.exram_banks, config_path);
+		if (config.exram_banks != 0 && config.exram_banks != 4 &&
+		    config.exram_banks != 8 && config.exram_banks != 16) {
+			config.exram_banks = PC88_EXRAM_BANKS_DEFAULT;
+		}
 	#endif
 	#ifdef USE_MONITOR_TYPE
 		config.monitor_type = MyGetPrivateProfileInt(_T("Control"), _T("MonitorType"), config.monitor_type, config_path);
@@ -530,6 +540,9 @@ void save_config(const _TCHAR* config_path)
 	MyWritePrivateProfileInt(_T("Control"), _T("MouseSensitivity"), config.mouse_sensitivity, config_path);
 	#ifdef USE_SOUND_TYPE
 		MyWritePrivateProfileInt(_T("Control"), _T("SoundType"), config.sound_type, config_path);
+	#endif
+	#ifdef USE_EXRAM_BANKS
+		MyWritePrivateProfileInt(_T("Control"), _T("ExtRamBanks"), config.exram_banks, config_path);
 	#endif
 	#ifdef USE_MONITOR_TYPE
 		MyWritePrivateProfileInt(_T("Control"), _T("MonitorType"), config.monitor_type, config_path);

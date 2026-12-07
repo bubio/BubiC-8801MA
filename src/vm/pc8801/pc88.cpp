@@ -268,6 +268,19 @@ static const uint8_t intr_mask2_table[8] = {
     (uint8_t)~7, (uint8_t)~3, (uint8_t)~5, (uint8_t)~1,
     (uint8_t)~6, (uint8_t)~2, (uint8_t)~4, (uint8_t)~0};
 
+#if defined(PC88_EXRAM_BANKS)
+static int get_config_exram_banks() {
+#if defined(USE_EXRAM_BANKS)
+  int banks = config.exram_banks;
+  if (banks < 0) banks = 0;
+  if (banks > PC88_EXRAM_BANKS) banks = PC88_EXRAM_BANKS;
+  return banks;
+#else
+  return PC88_EXRAM_BANKS;
+#endif
+}
+#endif
+
 void PC88::initialize() {
   memset(rdmy, 0xff, sizeof(rdmy));
   boot_from_rom = false;
@@ -275,6 +288,7 @@ void PC88::initialize() {
 //	memset(ram, 0, sizeof(ram));
 #ifdef PC88_EXRAM_BANKS
   memset(exram, 0, sizeof(exram));
+  exram_banks = get_config_exram_banks();
 #endif
 #if defined(SUPPORT_PC88_GVRAM)
   memset(gvram, 0, sizeof(gvram));
@@ -591,6 +605,17 @@ void PC88::reset() {
       config.scan_line = value;
     }
     hireso = value;
+  }
+#endif
+
+#if defined(PC88_EXRAM_BANKS)
+  // extended RAM size is changed from the menu, which resets the machine
+  {
+    int banks = get_config_exram_banks();
+    if (exram_banks != banks) {
+      memset(exram, 0, sizeof(exram));
+      exram_banks = banks;
+    }
   }
 #endif
 
@@ -2211,9 +2236,15 @@ uint32_t PC88::read_io8_debug(uint32_t addr)
 #endif
 #if defined(PC88_EXRAM_BANKS)
   case 0xe2:
+    if (exram_banks == 0) {
+      return 0xff; // no board
+    }
     return (~port[0xe2]) | 0xee;
 #if !defined(PC8001_VARIANT)
   case 0xe3:
+    if (exram_banks == 0) {
+      return 0xff;
+    }
     return port[0xe3] | 0xf0;
 #endif
 #endif
@@ -2582,8 +2613,8 @@ void PC88::update_low_read() {
 
 void PC88::update_low_read_sub() {
 #if defined(PC88_EXRAM_BANKS)
-  if (PortE2_RDEN) {
-    if (PortE3_ERAMSL < PC88_EXRAM_BANKS) {
+  if (PortE2_RDEN && exram_banks > 0) {
+    if (PortE3_ERAMSL < exram_banks) {
       SET_BANK_R(0x0000, 0x7fff, exram + 0x8000 * PortE3_ERAMSL);
     } else {
       //			SET_BANK_R(0x0000, 0x7fff, rdmy);
@@ -2636,8 +2667,8 @@ void PC88::update_low_write() {
 
 void PC88::update_low_write_sub() {
 #if defined(PC88_EXRAM_BANKS)
-  if (PortE2_WREN) {
-    if (PortE3_ERAMSL < PC88_EXRAM_BANKS) {
+  if (PortE2_WREN && exram_banks > 0) {
+    if (PortE3_ERAMSL < exram_banks) {
       SET_BANK_W(0x0000, 0x7fff, exram + 0x8000 * PortE3_ERAMSL);
     } else {
       //			SET_BANK_W(0x0000, 0x7fff, wdmy);
@@ -4531,18 +4562,47 @@ void pc88_dmac_t::finish(int c) {
   }
 }
 
-#define STATE_VERSION 14
+#define STATE_VERSION 15
+// version 14 had no exram_banks and always held the build's fixed size
+#define STATE_VERSION_FIXED_EXRAM 14
+#if defined(USE_EXRAM_BANKS)
+#define STATE_V14_EXRAM_BANKS 4 // PC-8801MA before the size became selectable
+#elif defined(PC88_EXRAM_BANKS)
+#define STATE_V14_EXRAM_BANKS PC88_EXRAM_BANKS
+#endif
 
 bool PC88::process_state(FILEIO *state_fio, bool loading) {
-  if (!state_fio->StateCheckUint32(STATE_VERSION)) {
-    return false;
+  uint32_t version = STATE_VERSION;
+  if (loading) {
+    version = state_fio->FgetUint32_LE();
+    if (version != STATE_VERSION && version != STATE_VERSION_FIXED_EXRAM) {
+      return false;
+    }
+  } else {
+    state_fio->FputUint32_LE(STATE_VERSION);
   }
+  (void)version; // only used when PC88_EXRAM_BANKS is defined
   if (!state_fio->StateCheckInt32(this_device_id)) {
     return false;
   }
   state_fio->StateArray(ram, sizeof(ram), 1);
 #if defined(PC88_EXRAM_BANKS)
-  state_fio->StateArray(exram, sizeof(exram), 1);
+  if (version == STATE_VERSION_FIXED_EXRAM) {
+    exram_banks = STATE_V14_EXRAM_BANKS;
+  } else {
+    state_fio->StateValue(exram_banks);
+    if (exram_banks < 0 || exram_banks > PC88_EXRAM_BANKS) {
+      return false;
+    }
+  }
+  if (loading) {
+    memset(exram, 0, sizeof(exram));
+#if defined(USE_EXRAM_BANKS)
+    // keep the menu in step with the restored machine
+    config.exram_banks = exram_banks;
+#endif
+  }
+  state_fio->StateArray(exram, 0x8000 * exram_banks, 1);
 #endif
 #if defined(SUPPORT_PC88_GVRAM)
   state_fio->StateArray(gvram, sizeof(gvram), 1);

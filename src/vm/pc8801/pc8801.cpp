@@ -1476,7 +1476,11 @@ bool VM::dump_memory(const char* dir_utf8)
 		std::fprintf(fp, "timestamp=%s\n", ts);
 		std::fprintf(fp, "clock=%s\n", pc88->is_cpu_clock_low() ? "4MHz" : "8MHz");
 #if defined(PC88_EXRAM_BANKS)
-		std::fprintf(fp, "ext_ram=installed\n");
+		{
+			int banks = pc88->get_exram_banks();
+			std::fprintf(fp, "ext_ram=%s\n", banks > 0 ? "installed" : "none");
+			std::fprintf(fp, "ext_ram_banks=%d\n", banks);
+		}
 #else
 		std::fprintf(fp, "ext_ram=none\n");
 #endif
