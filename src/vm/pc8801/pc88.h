@@ -173,6 +173,7 @@ private:
 	uint8_t ram[0x10000];
 #if defined(PC88_EXRAM_BANKS)
 	uint8_t exram[0x8000 * PC88_EXRAM_BANKS];
+	int exram_banks;	// installed banks (<= PC88_EXRAM_BANKS), 0 = no board
 #endif
 #if defined(SUPPORT_PC88_GVRAM)
 	uint8_t gvram[0xc000];
@@ -483,7 +484,7 @@ public:
 #endif
 #if defined(PC88_EXRAM_BANKS)
 	const uint8_t* get_exram_ptr() const { return exram; }
-	int get_exram_banks() const { return PC88_EXRAM_BANKS; }
+	int get_exram_banks() const { return exram_banks; }
 #endif
 	bool is_cpu_clock_low() const { return cpu_clock_low; }
 

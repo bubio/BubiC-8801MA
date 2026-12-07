@@ -74,11 +74,13 @@
 		// X88000
 //		#define PC88_EXRAM_BANKS	8
 //		#define PC88_VAB_PAGE		1
-		#define PC88_EXRAM_BANKS	4
 		#define PC88_VAB_PAGE		0
-	#else
-		#define PC88_EXRAM_BANKS	4
 	#endif
+	// buffer holds the maximum; the installed size is chosen at run time
+	// (port E3h bits 0-3 select up to 16 banks of 32KB = 512KB)
+	#define PC88_EXRAM_BANKS	16
+	#define PC88_EXRAM_BANKS_DEFAULT	4
+	#define USE_EXRAM_BANKS
 	#define HAS_UPD4990A
 	#define SUPPORT_M88_DISKDRV
 #elif defined(_PC8801MK2)

@@ -150,6 +150,8 @@ namespace Lang {
   static constexpr Msg Boot = {"Boot", "起動モード", "启动模式", "부팅 모드", "Modo de inicio", "Mode de démarrage", "Modalità di avvio", "Startmodus"};
   static constexpr Msg CPU = {"CPU", "CPU", "处理器", "CPU", "CPU", "Processeur", "CPU", "CPU"};
   static constexpr Msg Sound = {"Sound", "サウンド", "声音", "사운드", "Sonido", "Son", "Audio", "Sound"};
+  static constexpr Msg ExtRam = {"Extended RAM", "拡張RAM", "扩展内存", "확장 RAM", "RAM extendida", "RAM étendue", "RAM estesa", "Erweiterter RAM"};
+  static constexpr Msg ExtRamNone = {"None", "なし", "无", "없음", "Ninguna", "Aucune", "Nessuna", "Keiner"};
   static constexpr Msg Display = {"Display", "表示", "显示", "디스플레이", "Pantalla", "Affichage", "Visualizzazione", "Anzeige"};
   static constexpr Msg HighResolution = {"High Resolution", "高解像度", "高分辨率", "고해상도", "Alta resolución", "Haute résolution", "Alta risoluzione", "Hohe Auflösung"};
   static constexpr Msg Standard = {"Standard", "標準", "标准", "표준", "Estándar", "Standard", "Standard", "Standard"};
@@ -3799,6 +3801,22 @@ bool OSD::draw_menu_contents() {
         }
         ImGui::EndMenu();
       }
+#ifdef USE_EXRAM_BANKS
+      if (ImGui::BeginMenu(Lang::ExtRam)) {
+        // 32KB banks; changing the size resets the machine
+        static const struct { int banks; const char* label; } ext_ram_sizes[] = {
+          {0, NULL}, {4, "128KB"}, {8, "256KB"}, {16, "512KB"},
+        };
+        for (const auto& e : ext_ram_sizes) {
+          const char* label = e.label ? e.label : (const char*)Lang::ExtRamNone;
+          if (ImGui::MenuItem(label, NULL, config.exram_banks == e.banks) && config.exram_banks != e.banks) {
+            config.exram_banks = e.banks;
+            if(emu) emu->reset();
+          }
+        }
+        ImGui::EndMenu();
+      }
+#endif
       if (ImGui::BeginMenu(Lang::Display)) {
         if (ImGui::MenuItem(Lang::HighResolution, NULL, config.monitor_type == 0)) { config.monitor_type = 0; if(vm) vm->update_config(); }
         if (ImGui::MenuItem(Lang::Standard, NULL, config.monitor_type == 1)) { config.monitor_type = 1; if(vm) vm->update_config(); }
