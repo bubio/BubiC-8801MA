@@ -2374,33 +2374,76 @@ void OSD::draw_status_bar() {
       right -= (clock_w + 16.0f);
     }
 
-    // 録画・録音・変換中の表示（赤丸はフォントに頼らず描く）
+    // 録画・録音・変換中の表示（赤丸はフォントに頼らず描く）。
+    // REC / WAV はクリックでその場で停止できる
     {
-      std::string rec_text;
-      if (now_record_video) rec_text = "REC";
-      if (now_record_sound) rec_text += rec_text.empty() ? "WAV" : "+WAV";
-      const bool converting = video_rec.is_finalizing();
-      if (converting) {
-        if (!rec_text.empty()) rec_text += " ";
-        rec_text += (const char *)Lang::ConvertingVideo;
+      struct RecBadge {
+        const char *id;
+        std::string text;
+        bool converting;
+        const char *tooltip;
+      };
+      std::vector<RecBadge> badges;
+      if (now_record_video)
+        badges.push_back({"##rec_video", "REC", false, (const char *)Lang::StopRecordVideo});
+      if (now_record_sound)
+        badges.push_back({"##rec_sound", "WAV", false, (const char *)Lang::StopRecordSound});
+      if (video_rec.is_finalizing())
+        badges.push_back({"##rec_conv", (const char *)Lang::ConvertingVideo, true, NULL});
+
+      const float dot_r = 5.0f;
+      const float dot_gap = 6.0f;
+      const float badge_gap = 10.0f;
+      const float h = ImGui::GetFrameHeight();
+      float total_w = 0.0f;
+      for (size_t i = 0; i < badges.size(); i++) {
+        total_w += dot_r * 2.0f + dot_gap + ImGui::CalcTextSize(badges[i].text.c_str()).x;
+        if (i > 0) total_w += badge_gap;
       }
-      if (!rec_text.empty()) {
-        const float dot_r = 5.0f;
-        const float text_w = ImGui::CalcTextSize(rec_text.c_str()).x;
-        const float total_w = dot_r * 2.0f + 6.0f + text_w;
-        ImGui::SameLine(right - total_w);
-        ImGui::AlignTextToFramePadding();
-        ImVec2 pos = ImGui::GetCursorScreenPos();
-        const bool blink_on = converting || ((SDL_GetTicks() / 500) % 2) == 0;
-        if (blink_on) {
-          ImU32 col = converting ? IM_COL32(255, 160, 0, 255) : IM_COL32(255, 40, 40, 255);
-          ImGui::GetWindowDrawList()->AddCircleFilled(
-              ImVec2(pos.x + dot_r, pos.y + ImGui::GetFrameHeight() * 0.5f), dot_r, col);
+      if (!badges.empty()) {
+        const bool blink_on = ((SDL_GetTicks() / 500) % 2) == 0;
+        for (size_t i = 0; i < badges.size(); i++) {
+          const RecBadge &b = badges[i];
+          const float text_w = ImGui::CalcTextSize(b.text.c_str()).x;
+          const ImVec2 size(dot_r * 2.0f + dot_gap + text_w, h);
+          if (i == 0) {
+            ImGui::SameLine(right - total_w);
+          } else {
+            ImGui::SameLine(0.0f, badge_gap);
+          }
+          const ImVec2 pos = ImGui::GetCursorScreenPos();
+          bool clicked = false;
+          bool hovered = false;
+          if (b.converting) {
+            ImGui::Dummy(size);
+          } else {
+            clicked = ImGui::InvisibleButton(b.id, size);
+            hovered = ImGui::IsItemHovered();
+            if (hovered) {
+              ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+              ImGui::SetTooltip("%s", b.tooltip);
+            }
+          }
+          ImDrawList *dl = ImGui::GetWindowDrawList();
+          if (hovered) {
+            dl->AddRectFilled(ImVec2(pos.x - 4.0f, pos.y), ImVec2(pos.x + size.x + 4.0f, pos.y + h),
+                              IM_COL32(255, 255, 255, 40), 3.0f);
+          }
+          const ImU32 col = b.converting ? IM_COL32(255, 160, 0, 255) : IM_COL32(255, 70, 70, 255);
+          if (b.converting || blink_on || hovered) {
+            dl->AddCircleFilled(ImVec2(pos.x + dot_r, pos.y + h * 0.5f), dot_r, col);
+          }
+          dl->AddText(ImVec2(pos.x + dot_r * 2.0f + dot_gap,
+                             pos.y + (h - ImGui::GetTextLineHeight()) * 0.5f),
+                      col, b.text.c_str());
+          if (clicked) {
+            if (strcmp(b.id, "##rec_video") == 0) {
+              stop_record_video();
+            } else {
+              stop_record_sound();
+            }
+          }
         }
-        ImGui::Dummy(ImVec2(dot_r * 2.0f + 6.0f, ImGui::GetFrameHeight()));
-        ImGui::SameLine(0.0f, 0.0f);
-        ImGui::TextColored(converting ? ImVec4(1, 0.65f, 0, 1) : ImVec4(1, 0.3f, 0.3f, 1),
-                           "%s", rec_text.c_str());
         right -= (total_w + 16.0f);
       }
     }
