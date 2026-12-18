@@ -138,20 +138,53 @@ if(APPLE)
 
     file(GLOB_RECURSE ICON_DOC_SOURCES CONFIGURE_DEPENDS "${ICON_DOC}/*")
 
-    add_custom_command(
-        OUTPUT  ${ICON_CAR} ${ICON_ICNS}
-        COMMAND ${CMAKE_COMMAND} -E make_directory ${ICON_OUT_DIR}
-        COMMAND xcrun actool --compile ${ICON_OUT_DIR}
-                             --platform macosx
-                             --minimum-deployment-target ${CMAKE_OSX_DEPLOYMENT_TARGET}
-                             --app-icon AppIcon
-                             --output-partial-info-plist ${ICON_OUT_DIR}/AppIcon-partial.plist
-                             --output-format human-readable-text
-                             ${ICON_DOC}
-        DEPENDS ${ICON_DOC_SOURCES}
-        COMMENT "Compiling AppIcon.icon with actool"
-        VERBATIM
-    )
+    # actool can only compile .icon documents on Xcode 26+. Otherwise fall back
+    # to building AppIcon.icns from the PNG with sips/iconutil (no Assets.car).
+    execute_process(COMMAND xcodebuild -version
+                    OUTPUT_VARIABLE XCODE_VERSION_OUT
+                    ERROR_QUIET OUTPUT_STRIP_TRAILING_WHITESPACE)
+    set(XCODE_MAJOR 0)
+    if(XCODE_VERSION_OUT MATCHES "Xcode ([0-9]+)")
+        set(XCODE_MAJOR ${CMAKE_MATCH_1})
+    endif()
+
+    if(XCODE_MAJOR GREATER_EQUAL 26)
+        add_custom_command(
+            OUTPUT  ${ICON_CAR} ${ICON_ICNS}
+            COMMAND ${CMAKE_COMMAND} -E make_directory ${ICON_OUT_DIR}
+            COMMAND xcrun actool --compile ${ICON_OUT_DIR}
+                                 --platform macosx
+                                 --minimum-deployment-target ${CMAKE_OSX_DEPLOYMENT_TARGET}
+                                 --app-icon AppIcon
+                                 --output-partial-info-plist ${ICON_OUT_DIR}/AppIcon-partial.plist
+                                 --output-format human-readable-text
+                                 ${ICON_DOC}
+            DEPENDS ${ICON_DOC_SOURCES}
+            COMMENT "Compiling AppIcon.icon with actool"
+            VERBATIM
+        )
+    else()
+        message(STATUS "Xcode ${XCODE_MAJOR} < 26: building AppIcon.icns with iconutil (no Assets.car)")
+        set(ICON_PNG    ${CMAKE_CURRENT_SOURCE_DIR}/assets/icon_1024.png)
+        set(ICONSET_DIR ${ICON_OUT_DIR}/AppIcon.iconset)
+        set(ICON_CAR "")
+        set(ICONSET_CMDS)
+        foreach(sz 16 32 128 256 512)
+            math(EXPR sz2 "${sz} * 2")
+            list(APPEND ICONSET_CMDS
+                COMMAND sips -z ${sz} ${sz} ${ICON_PNG} --out ${ICONSET_DIR}/icon_${sz}x${sz}.png
+                COMMAND sips -z ${sz2} ${sz2} ${ICON_PNG} --out ${ICONSET_DIR}/icon_${sz}x${sz}@2x.png)
+        endforeach()
+        add_custom_command(
+            OUTPUT  ${ICON_ICNS}
+            COMMAND ${CMAKE_COMMAND} -E make_directory ${ICONSET_DIR}
+            ${ICONSET_CMDS}
+            COMMAND iconutil -c icns ${ICONSET_DIR} -o ${ICON_ICNS}
+            DEPENDS ${ICON_PNG}
+            COMMENT "Generating AppIcon.icns with iconutil"
+            VERBATIM
+        )
+    endif()
 endif()
 
 # Windows resource file (embeds .ico)
