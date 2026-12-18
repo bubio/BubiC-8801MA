@@ -3980,6 +3980,9 @@ bool OSD::draw_menu_contents() {
           ImGui::MenuItem(Lang::ConvertingVideo, NULL, false, false);
         } else if (now_record_video) {
           if (ImGui::MenuItem(Lang::StopRecordVideo)) { stop_record_video(); }
+        } else if (now_record_sound) {
+          // 録音と録画は排他
+          ImGui::BeginMenu(Lang::RecordVideo, false);
         } else if (ffmpeg_exe.empty()) {
           ImGui::BeginMenu(Lang::RecordVideo, false);
           ImGui::MenuItem(Lang::FfmpegNotFound, NULL, false, false);
@@ -4147,7 +4150,8 @@ bool OSD::draw_menu_contents() {
         ImGui::Separator();
         if (now_record_sound) {
           if (ImGui::MenuItem(Lang::StopRecordSound)) { stop_record_sound(); }
-        } else if (ImGui::MenuItem(Lang::RecordSound)) {
+        } else if (ImGui::MenuItem(Lang::RecordSound, NULL, false,
+                                   !now_record_video)) { // 録音と録画は排他
           start_record_sound();
         }
         ImGui::EndMenu();
@@ -4712,7 +4716,7 @@ void OSD::ensure_ffmpeg_checked() {
 }
 
 void OSD::start_record_sound() {
-  if (now_record_sound || native_dialog_open) return;
+  if (now_record_sound || now_record_video || native_dialog_open) return;
   std::string default_loc = default_capture_path(".wav", SDL_FOLDER_MUSIC);
   static const SDL_DialogFileFilter filters[] = {
     { "WAV Audio", "wav" },
@@ -4734,7 +4738,8 @@ void OSD::stop_record_sound() {
 }
 
 bool OSD::start_record_video(int fps) {
-  if (now_record_video || video_rec.is_finalizing() || native_dialog_open) {
+  if (now_record_video || now_record_sound || video_rec.is_finalizing() ||
+      native_dialog_open) {
     return false;
   }
   if (fps > 0) record_video_fps = fps;
@@ -4775,7 +4780,8 @@ void OSD::process_pending_record() {
     video_path.swap(pending_record_video_path);
   }
 
-  if (!sound_path.empty() && !now_record_sound) {
+  // 録音と録画は排他
+  if (!sound_path.empty() && !now_record_sound && !now_record_video) {
     sound_path = ensure_extension(sound_path, ".wav");
     if (sound_rec.open(sound_path, sound_rate)) {
       now_record_sound = true;
@@ -4785,7 +4791,7 @@ void OSD::process_pending_record() {
     }
   }
 
-  if (!video_path.empty() && !now_record_video) {
+  if (!video_path.empty() && !now_record_video && !now_record_sound) {
     video_path = ensure_extension(video_path, ".mp4");
     ensure_ffmpeg_checked();
     video_error_shown = false;
