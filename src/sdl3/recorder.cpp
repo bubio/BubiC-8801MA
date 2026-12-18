@@ -8,6 +8,8 @@
 
 #if defined(_WIN32)
 #include <windows.h>
+#else
+#include <poll.h>
 #endif
 
 // 書き込み待ちのキューの上限。640x400 なら約 1MB/フレーム。
@@ -239,6 +241,11 @@ bool VideoRecorder::write_frame(const Frame &f) {
   if (!io) return false;
   const uint8_t *data = reinterpret_cast<const uint8_t *>(f.pixels.data());
   const size_t len = f.pixels.size() * sizeof(uint32_t);
+#if !defined(_WIN32)
+  // パイプの空き待ちに使う。SDL はこの fd を O_NONBLOCK にしている
+  const int fd = (int)SDL_GetNumberProperty(
+      SDL_GetIOProperties(io), SDL_PROP_IOSTREAM_FILE_DESCRIPTOR_NUMBER, -1);
+#endif
   for (int64_t r = 0; r < f.repeat; r++) {
     size_t off = 0;
     uint64_t last_progress = SDL_GetTicks();
@@ -261,6 +268,17 @@ bool VideoRecorder::write_frame(const Frame &f) {
         // ffmpeg が終了していたら待ち続けない
         int code = 0;
         if (SDL_WaitProcess(proc, false, &code)) return false;
+        // パイプ（macOS は 16〜64KB）は 1 フレーム（約 1MB）より小さいので、
+        // 1 フレームで何十回も空き待ちになる。SDL_Delay(1) で待つと 1 回ごとに
+        // 1ms 以上眠り、書き込みが 60fps に追いつかずエミュレータまで遅くなる。
+        // 空いたらすぐ起きられるよう poll で待つ
+#if !defined(_WIN32)
+        if (fd >= 0) {
+          struct pollfd pfd = {fd, POLLOUT, 0};
+          poll(&pfd, 1, 100);
+          continue;
+        }
+#endif
         SDL_Delay(1);
       }
     }
