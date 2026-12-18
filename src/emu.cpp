@@ -285,7 +285,12 @@ bool EMU::is_frame_skippable() { return vm->is_frame_skippable(); }
 
 // Run without waiting while uncapped, or while a tape is being loaded
 // (same as the original winmain's "full_speed || is_frame_skippable()").
-bool EMU::is_fast_forward() { return config.full_speed || vm->is_frame_skippable(); }
+// While recording video, never fast-forward: the audio-driven A/V sync would
+// break when EVENT's sound buffer overflows and drops samples.
+bool EMU::is_fast_forward() {
+  if (osd->now_record_video) return false;
+  return config.full_speed || vm->is_frame_skippable();
+}
 
 int EMU::run() {
 #if defined(USE_DEBUGGER) && defined(USE_STATE)

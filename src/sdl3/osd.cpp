@@ -171,6 +171,14 @@ namespace Lang {
   static constexpr Msg ScaleLinear = {"Bilinear", "バイリニア", "双线性", "바이리니어", "Bilineal", "Bilinéaire", "Bilineare", "Bilinear"};
   static constexpr Msg ScalePixelArt = {"Pixel Art", "ピクセルアート", "像素艺术", "픽셀 아트", "Pixel art", "Pixel art", "Pixel art", "Pixel-Art"};
   static constexpr Msg RgbFilter = {"RGB Filter", "RGBフィルタ", "RGB滤镜", "RGB 필터", "Filtro RGB", "Filtre RGB", "Filtro RGB", "RGB-Filter"};
+  static constexpr Msg RecordVideo = {"Record Video", "録画開始", "开始录像", "녹화 시작", "Grabar vídeo", "Enregistrer une vidéo", "Registra video", "Video aufnehmen"};
+  static constexpr Msg StopRecordVideo = {"Stop Recording Video", "録画停止", "停止录像", "녹화 중지", "Detener grabación de vídeo", "Arrêter l'enregistrement vidéo", "Interrompi registrazione video", "Videoaufnahme stoppen"};
+  static constexpr Msg RecordSound = {"Record Sound...", "録音開始...", "开始录音...", "녹음 시작...", "Grabar sonido...", "Enregistrer le son...", "Registra audio...", "Ton aufnehmen..."};
+  static constexpr Msg StopRecordSound = {"Stop Recording Sound", "録音停止", "停止录音", "녹음 중지", "Detener grabación de sonido", "Arrêter l'enregistrement du son", "Interrompi registrazione audio", "Tonaufnahme stoppen"};
+  static constexpr Msg ConvertingVideo = {"Converting...", "変換中...", "转换中...", "변환 중...", "Convirtiendo...", "Conversion...", "Conversione...", "Konvertiere..."};
+  static constexpr Msg FfmpegNotFound = {"ffmpeg not found", "ffmpeg が見つかりません", "未找到 ffmpeg", "ffmpeg를 찾을 수 없습니다", "No se encontró ffmpeg", "ffmpeg introuvable", "ffmpeg non trovato", "ffmpeg nicht gefunden"};
+  static constexpr Msg RecordVideoFailed = {"Video recording failed.", "録画に失敗しました。", "录像失败。", "녹화에 실패했습니다.", "La grabación de vídeo falló.", "L'enregistrement vidéo a échoué.", "Registrazione video non riuscita.", "Videoaufnahme fehlgeschlagen."};
+  static constexpr Msg RecordSoundFailed = {"Sound recording failed.", "録音に失敗しました。", "录音失败。", "녹음에 실패했습니다.", "La grabación de sonido falló.", "L'enregistrement du son a échoué.", "Registrazione audio non riuscita.", "Tonaufnahme fehlgeschlagen."};
   static constexpr Msg SaveScreenshot = {"Save Screenshot...", "スクリーンショット保存...", "保存截图...", "스크린샷 저장...", "Guardar captura de pantalla...", "Enregistrer une capture d'écran...", "Salva screenshot...", "Screenshot speichern..."};
   static constexpr Msg Input = {"Input", "入力", "输入", "입력", "Entrada", "Entrée", "Input", "Eingabe"};
   static constexpr Msg EnableMouseInput = {"Enable Mouse Input", "マウス入力を有効化", "启用鼠标输入", "마우스 입력 사용", "Activar entrada de ratón", "Activer l'entrée souris", "Abilita input del mouse", "Mauseingabe aktivieren"};
@@ -461,6 +469,8 @@ OSD::OSD() {
   filter_texture = NULL;
   filter_width = filter_height = 0;
   audio_stream = NULL;
+  sound_rate = 0;
+  sound_samples = 0;
   audio_speed_ratio = 1.0f;
   audio_src_rate = 0;
   audio_dst_rate = 0;
@@ -755,6 +765,10 @@ void OSD::initialize(int rate, int samples) {
 }
 
 void OSD::release() {
+  // 録画中なら止めて、MP4 の変換が終わるまで待つ
+  if (now_record_sound) stop_record_sound();
+  if (now_record_video) stop_record_video();
+  video_rec.wait();
   disable_mouse();
   destroy_debugger_window_now();
   release_state_thumbnails();
@@ -877,6 +891,7 @@ void OSD::update_sound(int *extra_frames) {
     if (!buffer) {
       return false;
     }
+    record_audio_block(buffer, sound_samples);
     if (!SDL_PutAudioStreamData(audio_stream, buffer, block_bytes)) {
       return false;
     }
@@ -959,6 +974,12 @@ bool OSD::reconfigure_sound(int rate, int samples) {
     if (dst_spec.freq > 0) {
       dst_rate = dst_spec.freq;
     }
+  }
+
+  // 録音・録画中のレート変更には追従しない（その場で止める）
+  if (rate != sound_rate) {
+    if (now_record_sound) stop_record_sound();
+    if (now_record_video) stop_record_video();
   }
 
   SDL_AudioStream *old_stream = audio_stream;
@@ -1647,6 +1668,8 @@ void OSD::set_vm_screen_size(int screen_width, int screen_height,
   }
 
   if (vm_screen_width != screen_width || vm_screen_height != screen_height || vm_screen_buffer == NULL) {
+    // 録画中の画面サイズ変更には追従しない（その場で止める）
+    if (now_record_video) stop_record_video();
     if (vm_screen_buffer) {
       free(vm_screen_buffer);
     }
@@ -1899,6 +1922,10 @@ int OSD::draw_screen() {
   if (!renderer || !screen_texture || !vm_screen_buffer)
     return 0;
 
+  // vm->draw_screen() の直後の画面を録画する
+  record_video_frame();
+  update_recording_state();
+
   uint64_t current_tick = SDL_GetTicks();
 
   // Update FPS calculation
@@ -2108,6 +2135,7 @@ int OSD::draw_screen() {
     process_pending_tape();
     process_pending_cd();
     process_pending_screenshot();
+    process_pending_record();
 
     // Pause emulation only when settings UI is actually open.
     // Hovering the menu bar should not pause the VM.
@@ -2344,6 +2372,37 @@ void OSD::draw_status_bar() {
         ImGui::Text("%s", clock_text);
       }
       right -= (clock_w + 16.0f);
+    }
+
+    // 録画・録音・変換中の表示（赤丸はフォントに頼らず描く）
+    {
+      std::string rec_text;
+      if (now_record_video) rec_text = "REC";
+      if (now_record_sound) rec_text += rec_text.empty() ? "WAV" : "+WAV";
+      const bool converting = video_rec.is_finalizing();
+      if (converting) {
+        if (!rec_text.empty()) rec_text += " ";
+        rec_text += (const char *)Lang::ConvertingVideo;
+      }
+      if (!rec_text.empty()) {
+        const float dot_r = 5.0f;
+        const float text_w = ImGui::CalcTextSize(rec_text.c_str()).x;
+        const float total_w = dot_r * 2.0f + 6.0f + text_w;
+        ImGui::SameLine(right - total_w);
+        ImGui::AlignTextToFramePadding();
+        ImVec2 pos = ImGui::GetCursorScreenPos();
+        const bool blink_on = converting || ((SDL_GetTicks() / 500) % 2) == 0;
+        if (blink_on) {
+          ImU32 col = converting ? IM_COL32(255, 160, 0, 255) : IM_COL32(255, 40, 40, 255);
+          ImGui::GetWindowDrawList()->AddCircleFilled(
+              ImVec2(pos.x + dot_r, pos.y + ImGui::GetFrameHeight() * 0.5f), dot_r, col);
+        }
+        ImGui::Dummy(ImVec2(dot_r * 2.0f + 6.0f, ImGui::GetFrameHeight()));
+        ImGui::SameLine(0.0f, 0.0f);
+        ImGui::TextColored(converting ? ImVec4(1, 0.65f, 0, 1) : ImVec4(1, 0.3f, 0.3f, 1),
+                           "%s", rec_text.c_str());
+        right -= (total_w + 16.0f);
+      }
     }
 
     if (mouse_enabled && mouse_icon_texture) {
@@ -3519,7 +3578,8 @@ bool OSD::draw_menu_contents() {
       if (ImGui::MenuItem("CPU x4", NULL, config.cpu_power == 4.0f)) { config.cpu_power = 4.0f; if(vm) vm->update_config(); }
       if (ImGui::MenuItem("CPU x8", NULL, config.cpu_power == 8.0f)) { config.cpu_power = 8.0f; if(vm) vm->update_config(); }
       if (ImGui::MenuItem("CPU x16", NULL, config.cpu_power == 16.0f)) { config.cpu_power = 16.0f; if(vm) vm->update_config(); }
-      if (ImGui::MenuItem(Lang::FullSpeed, NULL, config.full_speed)) { config.full_speed = !config.full_speed; }
+      // 録画中は早送りしない（音声基準の同期が崩れるため）
+      if (ImGui::MenuItem(Lang::FullSpeed, NULL, config.full_speed, !now_record_video)) { config.full_speed = !config.full_speed; }
       ImGui::Separator();
       if (ImGui::MenuItem(Lang::Paste, NULL, false, emu != NULL)) {
         start_paste();
@@ -3872,6 +3932,23 @@ bool OSD::draw_menu_contents() {
         }
         ImGui::Separator();
         if (ImGui::MenuItem(Lang::SaveScreenshot)) { show_screenshot_dialog(); }
+        ensure_ffmpeg_checked();
+        if (video_rec.is_finalizing()) {
+          ImGui::MenuItem(Lang::ConvertingVideo, NULL, false, false);
+        } else if (now_record_video) {
+          if (ImGui::MenuItem(Lang::StopRecordVideo)) { stop_record_video(); }
+        } else if (ffmpeg_exe.empty()) {
+          ImGui::BeginMenu(Lang::RecordVideo, false);
+          ImGui::MenuItem(Lang::FfmpegNotFound, NULL, false, false);
+        } else if (ImGui::BeginMenu(Lang::RecordVideo)) {
+          static const int fps_list[] = {60, 30, 15};
+          for (int f : fps_list) {
+            char label[16];
+            snprintf(label, sizeof(label), "%dfps...", f);
+            if (ImGui::MenuItem(label)) { start_record_video(f); }
+          }
+          ImGui::EndMenu();
+        }
         ImGui::EndMenu();
       }
       if (ImGui::BeginMenu(Lang::Input)) {
@@ -4023,6 +4100,12 @@ bool OSD::draw_menu_contents() {
         if (ImGui::MenuItem(Lang::LightWeightMix, NULL,
                             !config.sound_strict_rendering)) {
           config.sound_strict_rendering = false;
+        }
+        ImGui::Separator();
+        if (now_record_sound) {
+          if (ImGui::MenuItem(Lang::StopRecordSound)) { stop_record_sound(); }
+        } else if (ImGui::MenuItem(Lang::RecordSound)) {
+          start_record_sound();
         }
         ImGui::EndMenu();
       }
@@ -4435,8 +4518,8 @@ bool OSD::insert_cd(const std::string &full_path) {
 #endif
 }
 
-void OSD::show_screenshot_dialog() {
-  // Build default filename: AppName_DiskName_DateTime.bmp
+std::string OSD::default_capture_path(const char *ext, SDL_Folder folder) {
+  // Build default filename: AppName_DiskName_DateTime.ext
   std::string basename = "BubiC-8801MA";
   if (emu && emu->floppy_disk_status[0].path[0] != '\0') {
     fs::path disk_p(tchar_to_char(emu->floppy_disk_status[0].path));
@@ -4461,10 +4544,23 @@ void OSD::show_screenshot_dialog() {
     basename += "_";
     basename += ts;
   }
-  basename += ".bmp";
+  basename += ext;
 
-  fs::path default_path = fs::path(get_home_directory()) / basename;
-  std::string default_loc = path_to_utf8(default_path);
+  // OS ごとのユーザーフォルダ（ムービー、ミュージックなど）。取れなければホーム
+  fs::path dir = fs::path(get_home_directory());
+  if (folder != SDL_FOLDER_HOME) {
+    if (const char *p = SDL_GetUserFolder(folder)) {
+      fs::path user_dir = utf8_to_fs_path(p);
+      std::error_code ec;
+      if (fs::is_directory(user_dir, ec)) dir = user_dir;
+    }
+  }
+  fs::path default_path = dir / basename;
+  return path_to_utf8(default_path);
+}
+
+void OSD::show_screenshot_dialog() {
+  std::string default_loc = default_capture_path(".bmp");
 
   static const SDL_DialogFileFilter filters[] = {
     { "BMP Image", "bmp" },
@@ -4559,5 +4655,144 @@ void OSD::process_pending_save() {
       }
       add_recent_disk(utf8_path_to_tchar(path_str.c_str()), pending_drive);
     }
+  }
+}
+
+// ----------------------------------------------------------------------------
+// 録音・録画（docs/dev/RecordingPlan.md）
+// ----------------------------------------------------------------------------
+
+void OSD::ensure_ffmpeg_checked() {
+  if (ffmpeg_checked) return;
+  ffmpeg_checked = true;
+  ffmpeg_exe = find_ffmpeg(tchar_path_to_utf8(config.ffmpeg_path));
+}
+
+void OSD::start_record_sound() {
+  if (now_record_sound || native_dialog_open) return;
+  std::string default_loc = default_capture_path(".wav", SDL_FOLDER_MUSIC);
+  static const SDL_DialogFileFilter filters[] = {
+    { "WAV Audio", "wav" },
+  };
+  native_dialog_open = true;
+  SDL_ShowSaveFileDialog([](void *userdata, const char * const *filelist, int filter) {
+    OSD *osd = static_cast<OSD*>(userdata);
+    if (filelist && filelist[0]) {
+      std::lock_guard<std::mutex> lock(osd->record_mutex);
+      osd->pending_record_sound_path = filelist[0];
+    }
+    osd->native_dialog_open = false;
+  }, this, window, filters, 1, default_loc.c_str());
+}
+
+void OSD::stop_record_sound() {
+  sound_rec.close();
+  now_record_sound = false;
+}
+
+bool OSD::start_record_video(int fps) {
+  if (now_record_video || video_rec.is_finalizing() || native_dialog_open) {
+    return false;
+  }
+  if (fps > 0) record_video_fps = fps;
+  std::string default_loc = default_capture_path(".mp4", SDL_FOLDER_VIDEOS);
+  static const SDL_DialogFileFilter filters[] = {
+    { "MP4 Video", "mp4" },
+  };
+  native_dialog_open = true;
+  SDL_ShowSaveFileDialog([](void *userdata, const char * const *filelist, int filter) {
+    OSD *osd = static_cast<OSD*>(userdata);
+    if (filelist && filelist[0]) {
+      std::lock_guard<std::mutex> lock(osd->record_mutex);
+      osd->pending_record_video_path = filelist[0];
+    }
+    osd->native_dialog_open = false;
+  }, this, window, filters, 1, default_loc.c_str());
+  return true;
+}
+
+void OSD::stop_record_video() {
+  video_rec.stop();
+  now_record_video = false;
+}
+
+// 保存先に拡張子がなければ付ける
+static std::string ensure_extension(const std::string &path, const char *ext) {
+  fs::path p = utf8_to_fs_path(path.c_str());
+  std::string cur = path_to_utf8(p.extension());
+  std::transform(cur.begin(), cur.end(), cur.begin(), ::tolower);
+  return cur == ext ? path : path + ext;
+}
+
+void OSD::process_pending_record() {
+  std::string sound_path, video_path;
+  {
+    std::lock_guard<std::mutex> lock(record_mutex);
+    sound_path.swap(pending_record_sound_path);
+    video_path.swap(pending_record_video_path);
+  }
+
+  if (!sound_path.empty() && !now_record_sound) {
+    sound_path = ensure_extension(sound_path, ".wav");
+    if (sound_rec.open(sound_path, sound_rate)) {
+      now_record_sound = true;
+      OSD_LOG("Sound recording started: %s", sound_path.c_str());
+    } else {
+      open_message_box((const char *)Lang::RecordSoundFailed);
+    }
+  }
+
+  if (!video_path.empty() && !now_record_video) {
+    video_path = ensure_extension(video_path, ".mp4");
+    ensure_ffmpeg_checked();
+    video_error_shown = false;
+    if (!ffmpeg_exe.empty() &&
+        video_rec.start(video_path, ffmpeg_exe, vm_screen_width, vm_screen_height,
+                        record_video_fps, sound_rate)) {
+      now_record_video = true;
+    } else {
+      std::string msg = (const char *)Lang::RecordVideoFailed;
+      std::string detail = ffmpeg_exe.empty() ? std::string((const char *)Lang::FfmpegNotFound)
+                                              : video_rec.error_message();
+      if (!detail.empty()) msg += "\n" + detail;
+      video_error_shown = true;
+      open_message_box(msg.c_str());
+    }
+  }
+}
+
+void OSD::record_audio_block(const uint16_t *buffer, int frames) {
+  const int16_t *samples = reinterpret_cast<const int16_t *>(buffer);
+  if (now_record_sound && !sound_rec.write(samples, frames)) {
+    stop_record_sound();
+    open_message_box((const char *)Lang::RecordSoundFailed);
+  }
+  if (now_record_video) {
+    video_rec.push_audio(samples, frames);
+  }
+}
+
+void OSD::record_video_frame() {
+  if (!now_record_video || !vm) return;
+  if (vm_screen_width != video_rec.width() || vm_screen_height != video_rec.height()) {
+    stop_record_video();
+    return;
+  }
+  video_rec.push_video_if_due(reinterpret_cast<const uint32_t *>(vm_screen_buffer),
+                              vm->get_sound_buffer_ptr());
+}
+
+void OSD::update_recording_state() {
+  VideoRecorder::State s = video_rec.state();
+  if (now_record_video && s != VideoRecorder::State::Recording) {
+    now_record_video = false;
+  }
+  if (s == VideoRecorder::State::Error && !video_error_shown) {
+    video_error_shown = true;
+    video_rec.take_failure();
+    std::string msg = (const char *)Lang::RecordVideoFailed;
+    std::string detail = video_rec.error_message();
+    if (!detail.empty()) msg += "\n" + detail;
+    open_message_box(msg.c_str());
   }
 }

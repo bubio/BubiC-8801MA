@@ -63,6 +63,8 @@ set(VM_SOURCES
 set(SDL_SOURCES
     src/sdl3/main.cpp
     src/sdl3/osd.cpp
+    src/sdl3/recorder.cpp
+    src/sdl3/wav_writer.cpp
 )
 
 # =====================================
@@ -365,5 +367,14 @@ if(BUBIC_BUILD_TESTS)
     target_include_directories(disk_reopen_test PRIVATE src src/vm)
     target_compile_definitions(disk_reopen_test PRIVATE _ANY2D88)
     add_test(NAME disk_reopen_test COMMAND disk_reopen_test
+             WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+
+    # 録音・録画: WAV ヘッダと音声基準の同期の式
+    add_executable(recorder_test
+        tests/recorder_test.cpp
+        src/sdl3/wav_writer.cpp
+    )
+    target_include_directories(recorder_test PRIVATE src/sdl3)
+    add_test(NAME recorder_test COMMAND recorder_test
              WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 endif()
