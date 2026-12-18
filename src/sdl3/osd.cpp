@@ -3199,8 +3199,10 @@ void OSD::load_font() {
     "C:\\Windows\\Fonts\\msyh.ttc",   // Microsoft YaHei
     "C:\\Windows\\Fonts\\simsun.ttc",
 #elif __APPLE__
-    "/System/Library/Fonts/PingFang.ttc",
+    // PingFang.ttc on macOS 13 has a cmap that stb_truetype cannot read
+    // (format 14 listed last), so prefer Hiragino Sans GB.
     "/System/Library/Fonts/Hiragino Sans GB.ttc",
+    "/System/Library/Fonts/PingFang.ttc",
 #else
     "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
     "/usr/share/fonts/google-noto-cjk/NotoSansCJK-Regular.ttc",
