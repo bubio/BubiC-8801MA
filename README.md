@@ -43,7 +43,8 @@ Dear ImGui to run on macOS, Linux, and Windows.
 - Two floppy drives, with D88 multi-disk images, recent disks, write protection, and blank 2D or 2HD D88 image creation.
 - CD-ROM drive (PC-8801MC compatible) with CD-DA audio, using `.cue` or `.ccd` images.
 - CMT tape playback and recording, ten save-state slots with previews, and screenshot capture.
-- Resizable display with fullscreen and scanline options, US/JIS keyboard layouts, mouse input, and gamepad-to-keyboard mapping.
+- Video recording to MP4 (60, 30, or 15 fps, requires `ffmpeg`) and sound recording to WAV.
+- Resizable display with fullscreen, scanline, and screen filter options, US/JIS keyboard layouts, mouse input, and gamepad-to-keyboard mapping.
 - Main and sub CPU debuggers and memory dumps.
 
 ## Download and install
@@ -104,9 +105,14 @@ CD-ROM software requires `CDBIOS.ROM` and **Device → Boot → N88-V2 mode**. C
 | Save or restore an emulator state | **Control → Save / Load State...** |
 | Continue from where you quit on the next launch | **Host → System → Resume where you left off** |
 | Change the window scale, enter fullscreen, or save a screenshot | **Host → Screen** |
+| Record video | **Host → Screen → Record Video**. Requires `ffmpeg`. |
+| Record sound | **Host → Sound → Record Sound...** |
+| Type text from the clipboard into the emulator | **Control → Paste** |
 | Change the keyboard layout or enable mouse input | **Host → Input**. Press `F12` to release the captured mouse. |
 | Debug either CPU or dump memory | **Debug → Debug Main CPU**, **Debug → Debug Sub CPU**, or **Debug → Dump Memory...** |
 | Change the interface language | **Debug → Language** |
+
+Video recording uses an `ffmpeg` you install separately. The emulator looks for it in the application's folder, then on `PATH`. On macOS it also checks the Homebrew and MacPorts locations (`/opt/homebrew/bin`, `/usr/local/bin`, `/opt/local/bin`). To use a different copy, set `FfmpegPath` in the `[Recording]` section of the settings file. If `ffmpeg` isn't found, **Record Video** is unavailable. Fast-forward is disabled while recording.
 
 <details>
 <summary>Debugger screenshot</summary>
@@ -132,7 +138,7 @@ Run the commands from the repository root. The build requires Git, CMake, and a 
 
 ### macOS
 
-Install Xcode 26 or later and CMake 3.20 or later. Xcode supplies `actool` to compile the app icon. The script builds a universal app at `build/BubiC-8801MA.app`.
+Install Xcode and CMake 3.20 or later. With Xcode 26 or later, `actool` compiles the app icon, including the macOS 26 Liquid Glass icon. With older Xcode, the build creates a standard `AppIcon.icns` with `iconutil` instead. The script builds a universal app at `build/BubiC-8801MA.app`.
 
 ```bash
 ./scripts/build_macos.sh
@@ -161,11 +167,11 @@ sudo apt install build-essential git cmake ninja-build pkg-config \
 Install Visual Studio 2026 with the Desktop development with C++ workload and CMake 4.2 or later. Run the script from Developer PowerShell. By default, the executable and its SDL3 runtime DLL are placed in `build_x64\Release\`. [CMake generator documentation](https://cmake.org/cmake/help/latest/generator/Visual%20Studio%2018%202026.html)
 
 ```powershell
-.\scriptsuild_windows.ps1
+.\scripts\build_windows.ps1
 # For a debug build
-.\scriptsuild_windows.ps1 -BuildType Debug
+.\scripts\build_windows.ps1 -BuildType Debug
 # For an ARM64 release build
-.\scriptsuild_windows.ps1 -Arch ARM64
+.\scripts\build_windows.ps1 -Arch ARM64
 ```
 
 ## Credits and license
