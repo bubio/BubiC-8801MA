@@ -4080,10 +4080,15 @@ bool OSD::draw_menu_contents() {
           requested_audio_latency_ms = latency_values_ms[latency_index];
         }
 
+        // 録音・録画中は音声の出力設定を変えさせない。周波数が変わると録音・録画は
+        // 止まり、遅延の変更も VM の音声バッファを作り直す（溜まっていた音が欠け、
+        // 失敗すると別の周波数に切り替わることもある）
+        const bool sound_output_locked = now_record_sound || now_record_video;
         if (ImGui::BeginMenu(Lang::SamplingFrequency)) {
           for (int i = 0; i < 5; i++) {
             if (ImGui::MenuItem(frequency_labels[i], NULL,
-                                config.sound_frequency == i)) {
+                                config.sound_frequency == i,
+                                !sound_output_locked)) {
               if (config.sound_frequency != i) {
                 const int prev_freq = config.sound_frequency;
                 const int prev_latency = config.sound_latency;
@@ -4112,7 +4117,8 @@ bool OSD::draw_menu_contents() {
         if (ImGui::BeginMenu(Lang::AudioLatency)) {
           for (int i = 0; i < 5; i++) {
             if (ImGui::MenuItem(latency_labels[i], NULL,
-                                config.sound_latency == i)) {
+                                config.sound_latency == i,
+                                !sound_output_locked)) {
               if (config.sound_latency != i) {
                 const int prev_freq = config.sound_frequency;
                 const int prev_latency = config.sound_latency;
