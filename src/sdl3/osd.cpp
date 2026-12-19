@@ -4157,7 +4157,9 @@ bool OSD::draw_menu_contents() {
         if (now_record_sound) {
           if (ImGui::MenuItem(Lang::StopRecordSound)) { stop_record_sound(); }
         } else if (ImGui::MenuItem(Lang::RecordSound, NULL, false,
-                                   !now_record_video)) { // 録音と録画は排他
+                                   !now_record_video &&
+                                       !video_rec.is_finalizing())) {
+          // 録音と録画（MP4 への変換中も含む）は排他
           start_record_sound();
         }
         ImGui::EndMenu();
@@ -4722,7 +4724,10 @@ void OSD::ensure_ffmpeg_checked() {
 }
 
 void OSD::start_record_sound() {
-  if (now_record_sound || now_record_video || native_dialog_open) return;
+  if (now_record_sound || now_record_video || video_rec.is_finalizing() ||
+      native_dialog_open) {
+    return;
+  }
   std::string default_loc = default_capture_path(".wav", SDL_FOLDER_MUSIC);
   static const SDL_DialogFileFilter filters[] = {
     { "WAV Audio", "wav" },
@@ -4787,7 +4792,8 @@ void OSD::process_pending_record() {
   }
 
   // 録音と録画は排他
-  if (!sound_path.empty() && !now_record_sound && !now_record_video) {
+  if (!sound_path.empty() && !now_record_sound && !now_record_video &&
+      !video_rec.is_finalizing()) {
     sound_path = ensure_extension(sound_path, ".wav");
     if (sound_rec.open(sound_path, sound_rate)) {
       now_record_sound = true;
