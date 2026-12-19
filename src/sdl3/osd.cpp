@@ -2392,7 +2392,7 @@ void OSD::draw_status_bar() {
     if (config.full_speed) {
       strncat(speed_suffix, "+", sizeof(speed_suffix) - strlen(speed_suffix) - 1);
     }
-    snprintf(clock_text, sizeof(clock_text), "[%s] %s%s", boot_str, cpu_str, speed_suffix);
+    snprintf(clock_text, sizeof(clock_text), "%s %s%s", boot_str, cpu_str, speed_suffix);
 
     float right = ImGui::GetWindowWidth() - 12.0f;
 
