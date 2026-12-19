@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(BubiC-8801MA VERSION 1.2.1 LANGUAGES CXX)
+project(BubiC-8801MA VERSION 1.3.0 LANGUAGES CXX)
 
 if(APPLE)
     set(CMAKE_OSX_DEPLOYMENT_TARGET "13.0" CACHE STRING "Minimum macOS deployment target" FORCE)
@@ -73,7 +73,7 @@ set(SDL_SOURCES
 # Windows       : use official binary
 # =====================================
 
-set(BUBIC_SDL3_VERSION "3.4.20")
+set(BUBIC_SDL3_VERSION "3.4.22")
 
 if(WIN32)
     # Windows: use prebuilt SDL3 (DLL)

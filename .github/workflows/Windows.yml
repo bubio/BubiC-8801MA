@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 env:
-  SDL3_VERSION: 3.4.20
+  SDL3_VERSION: 3.4.22
 
 jobs:
   build-windows:
