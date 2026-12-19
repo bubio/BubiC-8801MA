@@ -217,7 +217,7 @@ namespace Lang {
   static constexpr const char* LangDe = "Deutsch";
   static constexpr Msg SpeedLabel = {"Speed: x%.2g", "速度: x%.2g", "速度: x%.2g", "속도: x%.2g", "Velocidad: x%.2g", "Vitesse: x%.2g", "Velocità: x%.2g", "Geschwindigkeit: x%.2g"};
   static constexpr Msg SpeedLabelInt = {"Speed: x%d", "速度: x%d", "速度: x%d", "속도: x%d", "Velocidad: x%d", "Vitesse: x%d", "Velocità: x%d", "Geschwindigkeit: x%d"};
-  static constexpr Msg VolumeLabel = {"Vol:", "音量:", "音量:", "음량:", "Vol:", "Vol:", "Vol:", "Lautst.:"};
+  static constexpr Msg Volume = {"Volume", "音量", "音量", "음량", "Volumen", "Volume", "Volume", "Lautstärke"};
   static constexpr Msg FPSView = {"FPS: %.1f", "表示: %.1f", "帧率: %.1f", "표시: %.1f", "FPS: %.1f", "IPS: %.1f", "FPS: %.1f", "FPS: %.1f"};
   static constexpr Msg FPSCore = {"Core: %.1f", "実行: %.1f", "核心: %.1f", "실행: %.1f", "Núcleo: %.1f", "Cœur: %.1f", "Core: %.1f", "Kern: %.1f"};
 }
@@ -2255,13 +2255,14 @@ void OSD::draw_status_bar() {
       ImGui::Dummy(ImVec2(lamp_size, text_max.y - text_min.y));
     };
 
+    // "FD 2:■ 1:■" のように FD は一度だけ書く
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("FD");
     for (int i = 1; i >= 0; i--) {
-      if (i != 1) {
-        ImGui::SameLine(0.0f, 10.0f);
-      }
+      ImGui::SameLine(0.0f, i == 1 ? 6.0f : 8.0f);
       bool active = (accessed & (1 << i));
       char label[8];
-      snprintf(label, sizeof(label), "FD%d:", i + 1);
+      snprintf(label, sizeof(label), "%d:", i + 1);
       draw_lamp(label, active ? IM_COL32(255, 32, 32, 255) : IM_COL32(64, 16, 16, 255));
     }
 
@@ -2288,9 +2289,40 @@ void OSD::draw_status_bar() {
 #endif
 
     // Volume slider (right of CMT).
+    // ラベルの文字の代わりにスピーカーを描く（フォントに頼らない）。
+    // 音量に応じて音の波を 0〜2 本、0% なら × を出す
     ImGui::SameLine(0.0f, 16.0f);
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted((const char*)Lang::VolumeLabel);
+    {
+      const float icon_w = 18.0f;
+      const float h = ImGui::GetFrameHeight();
+      const ImVec2 pos = ImGui::GetCursorScreenPos();
+      ImGui::Dummy(ImVec2(icon_w, h));
+      if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("%s", (const char *)Lang::Volume);
+      }
+      ImDrawList *dl = ImGui::GetWindowDrawList();
+      const ImU32 col = IM_COL32(220, 220, 220, 255);
+      const float cy = floorf(pos.y + h * 0.5f) + 0.5f;
+      const float x0 = floorf(pos.x) + 0.5f;
+      // 本体（四角）とコーン（台形）
+      dl->AddRectFilled(ImVec2(x0, cy - 2.5f), ImVec2(x0 + 3.0f, cy + 2.5f), col);
+      const ImVec2 cone[4] = {ImVec2(x0 + 3.0f, cy - 2.5f), ImVec2(x0 + 7.0f, cy - 6.0f),
+                              ImVec2(x0 + 7.0f, cy + 6.0f), ImVec2(x0 + 3.0f, cy + 2.5f)};
+      dl->AddConvexPolyFilled(cone, 4, col);
+      const float wx = x0 + 8.0f;
+      if (config.master_volume <= 0) {
+        dl->AddLine(ImVec2(wx + 2.0f, cy - 3.0f), ImVec2(wx + 8.0f, cy + 3.0f), col, 1.5f);
+        dl->AddLine(ImVec2(wx + 2.0f, cy + 3.0f), ImVec2(wx + 8.0f, cy - 3.0f), col, 1.5f);
+      } else {
+        const float a = 0.9f; // 波の開き（ラジアン）
+        dl->PathArcTo(ImVec2(wx - 1.0f, cy), 3.5f, -a, a, 8);
+        dl->PathStroke(col, ImDrawFlags_None, 1.5f);
+        if (config.master_volume > 50) {
+          dl->PathArcTo(ImVec2(wx - 1.0f, cy), 7.0f, -a, a, 10);
+          dl->PathStroke(col, ImDrawFlags_None, 1.5f);
+        }
+      }
+    }
     ImGui::SameLine(0.0f, 4.0f);
     ImGui::PushItemWidth(100.0f);
     ImGui::PushItemFlag(ImGuiItemFlags_NoNav, true);
@@ -2336,12 +2368,20 @@ void OSD::draw_status_bar() {
     else if (config.boot_mode == 4) boot_str = "V2CD";
 #endif
 
-    const char *cpu_str = "4MHz";
+    // MHz は合字の ㎒ (U+3392) で詰める。フォントに無ければ "MHz" のまま
+    static int mhz_glyph = -1; // -1: 未確認, 0: 無い, 1: ある
+    if (mhz_glyph < 0) {
+      mhz_glyph = ImGui::GetFontBaked()->FindGlyphNoFallback((ImWchar)0x3392) ? 1 : 0;
+    }
+    const char *mhz = mhz_glyph ? "\xE3\x8E\x92" : "MHz";
+    int cpu_mhz = 4;
 #ifdef SUPPORT_PC88_HIGH_CLOCK
     if (config.cpu_type == 0 || config.cpu_type == 2) {
-      cpu_str = "8MHz";
+      cpu_mhz = 8;
     }
 #endif
+    char cpu_str[16];
+    snprintf(cpu_str, sizeof(cpu_str), "%d%s", cpu_mhz, mhz);
     char speed_suffix[32] = "";
     if (config.cpu_power != 1.0f) {
       if (config.cpu_power < 1.0f)
