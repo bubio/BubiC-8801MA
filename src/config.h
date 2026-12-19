@@ -284,6 +284,8 @@ typedef struct {
 		int rendering_type;
 	#endif
 	_TCHAR last_browser_path[_MAX_PATH];
+	// 録画に使う ffmpeg。空なら自動で探す
+	_TCHAR ffmpeg_path[_MAX_PATH];
 	bool cursor_as_numpad;
 	bool digit_as_numpad;
 	bool jis_keyboard;

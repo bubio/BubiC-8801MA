@@ -8,6 +8,7 @@
 #include "../common.h"
 #include "../vm/vm.h"
 #include <SDL3/SDL.h>
+#include "recorder.h"
 #include <string>
 #include <mutex>
 #include <thread>
@@ -186,6 +187,22 @@ private:
   std::mutex screenshot_mutex;
   void show_screenshot_dialog();
   void process_pending_screenshot();
+  // 録音・録画
+  WavWriter sound_rec;
+  VideoRecorder video_rec;
+  int record_video_fps = 60;
+  bool video_error_shown = false;
+  bool ffmpeg_checked = false;
+  std::string ffmpeg_exe; // 空なら見つからなかった
+  std::string pending_record_sound_path;
+  std::string pending_record_video_path;
+  std::mutex record_mutex;
+  std::string default_capture_path(const char *ext, SDL_Folder folder = SDL_FOLDER_HOME);
+  void ensure_ffmpeg_checked();
+  void process_pending_record();
+  void update_recording_state();
+  void record_audio_block(const uint16_t *buffer, int frames);
+  void record_video_frame();
   // Save/Load state dialog
   bool show_state_dialog;
   int state_dialog_selected;
@@ -355,9 +372,10 @@ public:
   int get_audio_source_rate() const { return audio_src_rate; }
   int get_audio_device_rate() const { return audio_dst_rate; }
   void mute_sound() {}
-  void start_record_sound() {}
-  void stop_record_sound() {}
-  void restart_record_sound() {}
+  // 録音（WAV）。start は保存ダイアログを開く
+  void start_record_sound();
+  void stop_record_sound();
+  void restart_record_sound() {} // リセットなどでも続けて録る
   bool now_record_sound = false;
 
   // Debugger synchronization. process_waiting_in_debugger() is called
@@ -371,11 +389,11 @@ public:
   void finish_waiting_in_debugger() {}
   void process_waiting_in_debugger();
 
-  // Video (Stub)
+  // 録画（要 ffmpeg）。start は保存ダイアログを開く。fps == -1 は前回の fps
   bool now_record_video = false;
-  bool start_record_video(int fps) { return false; }
-  void stop_record_video() {}
-  void restart_record_video() {}
+  bool start_record_video(int fps);
+  void stop_record_video();
+  void restart_record_video() {} // リセットなどでも続けて録る
   void capture_screen() {}
   scrntype_t *get_vm_screen_buffer(int y) {
     if (vm_screen_buffer && y >= 0 && y < vm_screen_height) {
