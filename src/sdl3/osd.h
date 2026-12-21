@@ -51,6 +51,9 @@ typedef struct pen_s {
   bool initialized() { return false; }
 } pen_t;
 
+// A UTF-8 path made absolute against the current directory
+std::string absolute_utf8_path(const std::string &utf8);
+
 class OSD {
 private:
   int lock_count;
@@ -163,7 +166,6 @@ private:
   bool window_position_supported() const;
   bool is_window_position_on_screen(int x, int y, int w, int h) const;
   void remember_window_position();
-  void request_fullscreen(bool enable);
   void select_save_file(int drive, int type);
   void select_file(int drive);
   void process_pending_insert();
@@ -171,7 +173,6 @@ private:
   void process_pending_save();
   void select_tape_file(bool play);
   void process_pending_tape();
-  void insert_tape(const std::string &full_path, bool play);
   void select_cd_file();
   void process_pending_cd();
   bool insert_cd(const std::string &full_path);
@@ -301,6 +302,14 @@ public:
   // Console (Debug Main CPU / Debug Sub CPU support)
   void open_message_box(const _TCHAR *text);
   void show_resume_failed_message();
+  // Media given on the command line, inserted as the UI would.
+  // insert_floppy_disk returns the images in the file (1 unless D88), 0 if
+  // the file could not be opened, or -(images) if bank is out of range.
+  int insert_floppy_disk(int drv, const std::string &full_path, int bank);
+  void insert_tape(const std::string &full_path, bool play);
+  // false when the file is missing or could not be loaded
+  bool load_state_file(const std::string &full_path);
+  void request_fullscreen(bool enable);
   void open_console(int width, int height, const char *title);
   void close_console();
   void write_console(const char *buffer, unsigned int length);

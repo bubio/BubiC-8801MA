@@ -90,6 +90,20 @@ The emulator checks its working directory first, then the application data direc
 
 You can also drop a disk image onto the emulator window. The first disk goes into FD1. If the image contains a second disk, it goes into FD2 and replaces any disk already there. **Host → System → Reset on D&D** controls whether dropping a disk resets the emulator.
 
+### Command line
+
+The command line follows QUASI88's format:
+
+```
+BubiC-8801MA [-option ...] [image-file [image-No] [image-file [image-No]]]
+```
+
+The first image goes into FD1 and the second into FD2. A number after an image file selects a disk inside a multi-disk D88 file. A single multi-disk file with no number puts disk 1 in FD1 and disk 2 in FD2. For example, `BubiC-8801MA -v2 -8mhz game.d88 2 4` boots disks 2 and 4 of `game.d88` in V2 mode at 8MHz.
+
+Supported options include `-v2`/`-v1h`/`-v1s`/`-n`, `-4mhz`/`-8mhz`, `-sd`/`-sd2`, `-romboot`/`-diskboot`, `-extram <n>`, `-24k`/`-15k`, `-tapeload <file>`, `-speed <rate>` (25–5000), `-nowait`, `-fullscreen`, `-ro`, `-resume`, `-resumefile <file>`, and `-noconfig`. Run with `-help` for the full list. Options set on the command line apply only to that run and are not saved to the settings file. Only the QUASI88 options that match a BubiC feature are supported; any other option is reported as unknown and skipped. Relative paths are resolved against the current folder. When you start the app with `open BubiC-8801MA.app --args ...`, the current folder is `/`, so use absolute paths.
+
+Any command-line argument turns off **Resume where you left off** for that run: the state from the last quit isn't restored, and the state at quit isn't saved. `-resume` loads the resume state explicitly. It overrides disk images and machine options such as `-v2` and `-8mhz`, and is not saved at quit.
+
 ### Tape images
 
 Choose **CMT → Play...** to open a `.cas`, `.cmt`, or `.t88` tape image, then load it from BASIC using the command required by the program. You can also drop the image onto the emulator window. Opening an `.n80` file loads it directly into memory. Use **CMT → Rec...** to record to a `.cas` or `.cmt` file.
