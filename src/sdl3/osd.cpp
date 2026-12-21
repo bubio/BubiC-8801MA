@@ -450,6 +450,13 @@ static int get_disk_names(const char* path, int drv, EMU* emu) {
   return count;
 }
 
+std::string absolute_utf8_path(const std::string &utf8) {
+  if (utf8.empty()) return utf8;
+  std::error_code ec;
+  fs::path abs = fs::absolute(utf8_to_fs_path(utf8.c_str()), ec);
+  return ec ? utf8 : path_to_utf8(abs);
+}
+
 OSD::OSD() {
   main_thread_id = std::this_thread::get_id();
   lock_count = 0;
@@ -4393,6 +4400,54 @@ void OSD::process_pending_insert() {
       add_recent_disk(utf8_path_to_tchar(full_path.c_str()), 1);
     }
   }
+}
+
+int OSD::insert_floppy_disk(int drv, const std::string &full_path, int bank) {
+  if (!vm || !emu || drv < 0 || drv >= USE_FLOPPY_DISK) return 0;
+
+  _TCHAR path[_MAX_PATH];
+  my_tcscpy_s(path, _MAX_PATH, utf8_path_to_tchar(full_path.c_str()));
+  // get_disk_names reads any file as D88; only a D88 can hold several images
+  const bool d88 = check_file_extension(path, _T(".d88")) ||
+                   check_file_extension(path, _T(".d8e")) ||
+                   check_file_extension(path, _T(".d77")) ||
+                   check_file_extension(path, _T(".1dd"));
+  int banks = d88 ? get_disk_names(full_path.c_str(), drv, emu) : 1;
+  if (banks < 1) banks = 1;
+  if (bank < 0 || bank >= banks) return -banks;
+
+  vm->open_floppy_disk(drv, path, bank);
+  if (!vm->is_floppy_disk_inserted(drv)) return 0;
+
+  std::string display_name =
+      path_to_utf8(utf8_to_fs_path(full_path.c_str()).filename());
+  if (drv < 2) {
+    my_tcscpy_s(drv == 0 ? fd1_path : fd2_path, _MAX_PATH,
+                utf8_path_to_tchar(display_name.c_str()));
+  }
+  my_tcscpy_s(emu->floppy_disk_status[drv].path, _MAX_PATH, path);
+  emu->floppy_disk_status[drv].bank = bank;
+  if (d88) {
+    emu->d88_file[drv].cur_bank = bank;
+  } else {
+    // as EMU::scan_d88_banks leaves it for a plain image
+    emu->d88_file[drv].bank_num = 0;
+    emu->d88_file[drv].cur_bank = -1;
+  }
+  add_recent_disk(path, drv);
+  return banks;
+}
+
+bool OSD::load_state_file(const std::string &full_path) {
+#ifdef USE_STATE
+  if (!emu) return false;
+  _TCHAR path[_MAX_PATH];
+  my_tcscpy_s(path, _MAX_PATH, utf8_path_to_tchar(full_path.c_str()));
+  if (!FILEIO::IsFileExisting(path)) return false;
+  return emu->load_state(path);
+#else
+  return false;
+#endif
 }
 
 void OSD::process_pending_dd() {

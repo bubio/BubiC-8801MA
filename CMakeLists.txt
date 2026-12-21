@@ -61,6 +61,7 @@ set(VM_SOURCES
 )
 
 set(SDL_SOURCES
+    src/sdl3/cli.cpp
     src/sdl3/main.cpp
     src/sdl3/osd.cpp
     src/sdl3/recorder.cpp
@@ -376,5 +377,14 @@ if(BUBIC_BUILD_TESTS)
     )
     target_include_directories(recorder_test PRIVATE src/sdl3)
     add_test(NAME recorder_test COMMAND recorder_test
+             WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+
+    # コマンドライン解析（QUASI88 形式）
+    add_executable(cli_test
+        tests/cli_test.cpp
+        src/sdl3/cli.cpp
+    )
+    target_include_directories(cli_test PRIVATE src/sdl3)
+    add_test(NAME cli_test COMMAND cli_test
              WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 endif()
