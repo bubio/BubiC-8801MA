@@ -53,6 +53,11 @@ typedef struct pen_s {
 
 // A UTF-8 path made absolute against the current directory
 std::string absolute_utf8_path(const std::string &utf8);
+// By extension, as drag & drop sorts files
+bool is_tape_file(const std::string &path);
+#ifdef USE_COMPACT_DISC
+bool is_cd_file(const std::string &path);
+#endif
 
 class OSD {
 private:
@@ -175,7 +180,6 @@ private:
   void process_pending_tape();
   void select_cd_file();
   void process_pending_cd();
-  bool insert_cd(const std::string &full_path);
   std::string pending_cd_path;
   int pending_blank_type;
   int pending_drive;
@@ -307,6 +311,7 @@ public:
   // the file could not be opened, or -(images) if bank is out of range.
   int insert_floppy_disk(int drv, const std::string &full_path, int bank);
   void insert_tape(const std::string &full_path, bool play);
+  bool insert_cd(const std::string &full_path);
   // false when the file is missing or could not be loaded
   bool load_state_file(const std::string &full_path);
   void request_fullscreen(bool enable);

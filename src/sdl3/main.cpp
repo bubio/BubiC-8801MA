@@ -135,7 +135,42 @@ void apply_cli_config(const CliOptions &cli) {
 
 bool has_cli_media(const CliOptions &cli) {
   return !cli.images[0].path.empty() || !cli.images[1].path.empty() ||
-         !cli.tape_load.empty() || !cli.tape_save.empty();
+         !cli.tape_load.empty() || !cli.tape_save.empty() ||
+         !cli.cd_image.empty();
+}
+
+// Files opened from Finder (double-click, Open With, the Dock icon) come as
+// Apple Events, not in argv. Those that launched the app are queued as drop
+// events with no window while SDL starts (application:openFile: runs before
+// applicationDidFinishLaunching:). Take them out of the queue and treat them
+// as command line media, so that they boot as image arguments do; files
+// opened later stay ordinary drag & drop.
+void take_launch_files(CliOptions &cli) {
+  SDL_PumpEvents();
+  std::vector<std::string> files;
+  SDL_Event ev;
+  while (SDL_PeepEvents(&ev, 1, SDL_GETEVENT, SDL_EVENT_DROP_FILE,
+                        SDL_EVENT_DROP_POSITION) > 0) {
+    if (ev.type == SDL_EVENT_DROP_FILE && ev.drop.data) {
+      files.push_back(ev.drop.data);
+    }
+  }
+  int drive = cli.images[0].path.empty() ? 0 : (cli.images[1].path.empty() ? 1 : 2);
+  for (const std::string &f : files) {
+    LOG("Launch file: %s", f.c_str());
+    cli.any = true; // resume is off, as with any argument
+    if (is_tape_file(f)) {
+      if (cli.tape_load.empty() && cli.tape_save.empty()) cli.tape_load = f;
+#ifdef USE_COMPACT_DISC
+    } else if (is_cd_file(f)) {
+      if (cli.cd_image.empty()) cli.cd_image = f;
+#endif
+    } else if (drive < 2) {
+      cli.images[drive].path = f;
+      cli.images[drive].image = 0;
+      drive++;
+    }
+  }
 }
 
 void open_cli_media(const CliOptions &cli, EMU *emu, OSD *osd) {
@@ -164,8 +199,18 @@ void open_cli_media(const CliOptions &cli, EMU *emu, OSD *osd) {
     }
   }
 
-  // The boot device (ROM or disk) is chosen at reset, by whether drive 1: has
-  // a disk; the reset at start-up ran before the disks were in.
+#ifdef USE_COMPACT_DISC
+  if (!cli.cd_image.empty()) {
+    if (osd->vm && osd->vm->is_compact_disc_connected(0)) {
+      inserted |= osd->insert_cd(cli.cd_image);
+    } else {
+      fprintf(stderr, "error: no CD-ROM drive for %s\n", cli.cd_image.c_str());
+    }
+  }
+#endif
+
+  // The boot device (ROM, disk or CD) is chosen at reset, by what is in the
+  // drives; the reset at start-up ran before they were in.
   if (inserted) emu->reset();
 
   // After the reset: an .n80 is loaded into memory as it is opened
@@ -244,6 +289,8 @@ int main(int argc, char *argv[]) {
   LOG("Getting OSD...");
   OSD *osd = emu->get_osd();
   LOG("OSD obtained: %p", (void*)osd);
+
+  take_launch_files(cli);
 
   if (cli.fullscreen == 1) {
     osd->request_fullscreen(true);

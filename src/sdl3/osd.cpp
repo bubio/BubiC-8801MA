@@ -598,7 +598,7 @@ static void add_recent_tape(const _TCHAR* path) {
   add_recent_path(config.recent_tape_path[0], path);
 }
 
-static bool is_tape_file(const std::string &path) {
+bool is_tape_file(const std::string &path) {
   std::string ext = path_to_utf8(utf8_to_fs_path(path.c_str()).extension());
   std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
   return (ext == ".cas" || ext == ".cmt" || ext == ".t88" || ext == ".n80");
@@ -610,7 +610,7 @@ static void add_recent_cd(const _TCHAR* path) {
 }
 
 // .img is deliberately excluded: it is too generic to claim on drag & drop.
-static bool is_cd_file(const std::string &path) {
+bool is_cd_file(const std::string &path) {
   std::string ext = path_to_utf8(utf8_to_fs_path(path.c_str()).extension());
   std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
   return (ext == ".cue" || ext == ".ccd");
