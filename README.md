@@ -102,7 +102,9 @@ The first image goes into FD1 and the second into FD2. A number after an image f
 
 Supported options include `-v2`/`-v1h`/`-v1s`/`-n`, `-4mhz`/`-8mhz`, `-sd`/`-sd2`, `-romboot`/`-diskboot`, `-extram <n>`, `-24k`/`-15k`, `-tapeload <file>`, `-speed <rate>` (25–5000), `-nowait`, `-fullscreen`, `-ro`, `-resume`, `-resumefile <file>`, and `-noconfig`. Run with `-help` for the full list. Options set on the command line apply only to that run and are not saved to the settings file. Only the QUASI88 options that match a BubiC feature are supported; any other option is reported as unknown and skipped. Relative paths are resolved against the current folder. When you start the app with `open BubiC-8801MA.app --args ...`, the current folder is `/`, so use absolute paths.
 
-Any command-line argument turns off **Resume where you left off** for that run: the state from the last quit isn't restored, and the state at quit isn't saved. `-resume` loads the resume state explicitly. It overrides disk images and machine options such as `-v2` and `-8mhz`, and is not saved at quit.
+On macOS you can also open a disk, tape, or CD image (`.d88`, `.d77`, `.2d`, `.2hd`, `.cas`, `.cmt`, `.t88`, `.n80`, `.cue`, `.ccd`) from Finder with **Open With**, or drop it on the Dock icon. To open these files by double-clicking, select BubiC-8801MA in **Get Info → Open with**. A file that launches the app is handled like an image on the command line: disks go into FD1 and FD2, a tape goes into the CMT, a CD goes into the CD drive, and the machine starts from them. A file opened while the app is running is handled like drag and drop.
+
+Any command-line argument, or a file opened from Finder at launch, turns off **Resume where you left off** for that run: the state from the last quit isn't restored, and the state at quit isn't saved. `-resume` loads the resume state explicitly. It overrides disk images and machine options such as `-v2` and `-8mhz`, and is not saved at quit.
 
 ### Tape images
 

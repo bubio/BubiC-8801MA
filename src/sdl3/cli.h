@@ -35,6 +35,8 @@ struct CliOptions {
   std::string resume_file;
   std::string tape_load;
   std::string tape_save;
+  // Not an option: a CD image opened from Finder at launch (see main.cpp)
+  std::string cd_image;
 
   // Drive 1: and 2:. image is 1-based; 0 means not given.
   struct Image {
