@@ -1,6 +1,9 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(BubiC-8801MA VERSION 1.3.0 LANGUAGES CXX)
+project(BubiC-8801MA VERSION 1.4.0 LANGUAGES CXX)
+
+# macOS の CFBundleVersion。リリースごとに 1 つ上げる
+set(BUBIC_BUILD_NUMBER 13)
 
 if(APPLE)
     set(CMAKE_OSX_DEPLOYMENT_TARGET "13.0" CACHE STRING "Minimum macOS deployment target" FORCE)
@@ -326,7 +329,7 @@ if(APPLE)
         MACOSX_BUNDLE_DISPLAY_NAME "BubiC-8801MA"
         MACOSX_BUNDLE_GUI_IDENTIFIER "com.bubio.BubiC-8801MA"
         MACOSX_BUNDLE_COPYRIGHT "Copyright (C) 2026 Bubio"
-        MACOSX_BUNDLE_BUNDLE_VERSION "7"
+        MACOSX_BUNDLE_BUNDLE_VERSION "${BUBIC_BUILD_NUMBER}"
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
         MACOSX_BUNDLE_ICON_FILE "AppIcon.icns"
     )
@@ -336,6 +339,7 @@ endif()
 target_compile_definitions(BubiC-8801MA PRIVATE
     USE_SDL3
     _PC8801MA
+    APP_VERSION_STRING="${PROJECT_VERSION}"
 )
 
 if(WIN32)
@@ -366,7 +370,8 @@ if(BUBIC_BUILD_TESTS)
         src/fileio.cpp
     )
     target_include_directories(disk_reopen_test PRIVATE src src/vm)
-    target_compile_definitions(disk_reopen_test PRIVATE _ANY2D88)
+    target_compile_definitions(disk_reopen_test PRIVATE _ANY2D88
+        APP_VERSION_STRING="${PROJECT_VERSION}")
     add_test(NAME disk_reopen_test COMMAND disk_reopen_test
              WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 
