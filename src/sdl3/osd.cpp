@@ -151,6 +151,7 @@ namespace Lang {
   static constexpr Msg CPU = {"CPU", "CPU", "处理器", "CPU", "CPU", "Processeur", "CPU", "CPU"};
   static constexpr Msg Sound = {"Sound", "サウンド", "声音", "사운드", "Sonido", "Son", "Audio", "Sound"};
   static constexpr Msg ExtRam = {"Extended RAM", "拡張RAM", "扩展内存", "확장 RAM", "RAM extendida", "RAM étendue", "RAM estesa", "Erweiterter RAM"};
+  static constexpr Msg MemoryWait = {"Memory Wait", "メモリウェイト", "内存等待", "메모리 웨이트", "Espera de memoria", "Attente mémoire", "Attesa memoria", "Speicher-Wartezyklen"};
   static constexpr Msg ExtRamNone = {"None", "なし", "无", "없음", "Ninguna", "Aucune", "Nessuna", "Keiner"};
   static constexpr Msg Display = {"Display", "表示", "显示", "디스플레이", "Pantalla", "Affichage", "Visualizzazione", "Anzeige"};
   static constexpr Msg HighResolution = {"High Resolution", "高解像度", "高分辨率", "고해상도", "Alta resolución", "Haute résolution", "Alta risoluzione", "Hohe Auflösung"};
@@ -3943,6 +3944,12 @@ bool OSD::draw_menu_contents() {
         if (ImGui::MenuItem("Z80 8MHz", NULL, config.cpu_type == 0)) { config.cpu_type = 0; if(vm) vm->update_config(); }
         if (ImGui::MenuItem("Z80 4MHz", NULL, config.cpu_type == 1)) { config.cpu_type = 1; if(vm) vm->update_config(); }
         if (ImGui::MenuItem("Z80 8MHz (FE2/MC)", NULL, config.cpu_type == 2)) { config.cpu_type = 2; if(vm) vm->update_config(); }
+        ImGui::Separator();
+        // DIP switch read at reset, so apply it by resetting
+        if (ImGui::MenuItem(Lang::MemoryWait, NULL, (config.dipswitch & DIPSWITCH_MEMWAIT) != 0)) {
+          config.dipswitch ^= DIPSWITCH_MEMWAIT;
+          if(emu) emu->reset();
+        }
         ImGui::EndMenu();
       }
       if (ImGui::BeginMenu(Lang::Sound)) {
@@ -3951,6 +3958,13 @@ bool OSD::draw_menu_contents() {
           config.sound_type = is_opna ? 1 : 0; // Toggle between OPNA(0) and OPN(1)
           if(emu) emu->reset();
         }
+#ifdef SUPPORT_PC88_PCG8100
+        // The board's devices are created with the VM: reset rebuilds it
+        if (ImGui::MenuItem("PCG-8100", NULL, (config.option_switch & OPTION_SWITCH_PCG8100) != 0)) {
+          config.option_switch ^= OPTION_SWITCH_PCG8100;
+          if(emu) emu->reset();
+        }
+#endif
         ImGui::EndMenu();
       }
 #ifdef USE_EXRAM_BANKS

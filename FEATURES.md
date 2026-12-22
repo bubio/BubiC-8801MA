@@ -37,13 +37,13 @@ ePC-8801MA（Common Source Project）の機能を基準に、BubiC-8801MA の対
 | 起動モード（N88-V1(S) / V1(H) / V2 / N） | ○ | |
 | N88-V2(CD) mode | ○ | 起動モードではなく、起動デバイス「CD-ROM」または「自動」で選ぶ |
 | CPU（Z80 8MHz / 4MHz / 8MHz FE2/MC） | ○ | |
-| DIP Switch: Memory Wait | △ | メニューなし（既定はオフ）。コマンドラインの `-mem_wait` でその回だけオンにできる |
+| DIP Switch: Memory Wait | ○ | 「デバイス > CPU」。切り替えるとリセットする |
 | Drive: 8inch FD / CD-ROM の接続 | × | UI なし（5インチ FD と CD-ROM が常に接続） |
 | Joystick: ジョイスティック | × | ホストのゲームパッドはジョイスティックポートに入らず、固定のキー割り当てになる |
 | Joystick: バスマウス | ○ | |
 | Sound: 音源構成（OPNA / OPN / OPN+OPNA / OPN+OPN / OPNA+OPNA / OPNA+OPN） | △ | SOUND BOARD II（OPNA）の ON/OFF のみ。2枚構成は選べない |
 | Sound: HMB-20 / GSX-8800 | × | コアにあるが UI なし（常にオフ） |
-| Sound: PCG-8100 | △ | メニューなし（既定はオフ）。コマンドラインの `-pcg` でその回だけオンにできる |
+| Sound: PCG-8100 | ○ | 「デバイス > サウンド」。PCG と 8253 による 3 音の矩形波。切り替えるとリセットする |
 | Sound: CMD SING | × | UI なし（常にオン） |
 | Sound: Play FDD Noise | × | コアにあるが UI なし（常にオフ） |
 | Display: 高解像度 / 標準 | ○ | |

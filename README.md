@@ -39,7 +39,7 @@ Dear ImGui to run on macOS, Linux, and Windows.
 ## Features
 
 - N88-BASIC V1(S), V1(H), and V2, plus N mode. Select a 4 MHz or 8 MHz Z80 and adjust the emulation speed.
-- SOUND BOARD II (YM2608/OPNA), with master volume and individual mute controls for FM, SSG, ADPCM, and rhythm.
+- SOUND BOARD II (YM2608/OPNA) and PCG-8100, with master volume and individual mute controls for FM, SSG, ADPCM, and rhythm.
 - Two floppy drives, with D88 multi-disk images, recent disks, write protection, and blank 2D or 2HD D88 image creation.
 - CD-ROM drive (PC-8801MC compatible) with CD-DA audio, using `.cue` or `.ccd` images.
 - CMT tape playback and recording, ten save-state slots with previews, and screenshot capture.
