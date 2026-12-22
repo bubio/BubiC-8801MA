@@ -236,27 +236,31 @@ bool has_cli_machine_options(const CliOptions &cli) {
 
 // Entry point
 int main(int argc, char *argv[]) {
+  setvbuf(stdout, NULL, _IONBF, 0);
+  setvbuf(stderr, NULL, _IONBF, 0);
+
+  // -help and -version print only their own text, before the start-up log
+  CliOptions cli;
+  parse_cli(argc, argv, cli);
+  if (cli.help || cli.version) {
+    for (const std::string &m : cli.messages) {
+      fprintf(stderr, "%s\n", m.c_str());
+    }
+    if (cli.help) {
+      fputs(cli_usage(), stdout);
+    } else {
+      printf("BubiC-8801MA %s\n", APP_VERSION_STRING);
+    }
+    return 0;
+  }
+
   LOG("=== BubiC-8801MA starting ===");
   LOG("argc=%d", argc);
   for (int i = 0; i < argc; i++) {
     LOG("argv[%d]=%s", i, argv[i]);
   }
-
-  setvbuf(stdout, NULL, _IONBF, 0);
-  setvbuf(stderr, NULL, _IONBF, 0);
-
-  CliOptions cli;
-  parse_cli(argc, argv, cli);
   for (const std::string &m : cli.messages) {
     fprintf(stderr, "%s\n", m.c_str());
-  }
-  if (cli.help) {
-    fputs(cli_usage(), stdout);
-    return 0;
-  }
-  if (cli.version) {
-    printf("BubiC-8801MA %s\n", APP_VERSION_STRING);
-    return 0;
   }
   // Paths go into the recent list and states, and a .app started with
   // `open --args` runs in /: make them absolute now.
