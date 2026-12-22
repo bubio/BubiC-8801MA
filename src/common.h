@@ -10,7 +10,10 @@
 #ifndef _COMMON_H_
 #define _COMMON_H_
 
-#define APP_VERSION_STRING "1.3.0"
+// CMakeLists.txt の project(VERSION) から渡す
+#ifndef APP_VERSION_STRING
+#error "APP_VERSION_STRING is not defined (set by CMakeLists.txt)"
+#endif
 #define APP_NAME_STRING "BubiC-8801MA"
 #define APP_COPYRIGHT_STRING "Copyright (C) 2026 Bubio"
 
