@@ -538,6 +538,8 @@ OSD::OSD() {
   joykey_hat_dir = 0;
   joykey_lstick_dir = 0;
   joykey_rstick_dir = 0;
+  joykey_arrow_held = 0;
+  joykey_numpad_held = 0;
   memset(joykey_btn, 0, sizeof(joykey_btn));
   memset(mouse_status, 0, sizeof(mouse_status));
 }
@@ -1180,15 +1182,22 @@ void OSD::joykey_update_direction(bool block_vm_keydown) {
   uint8_t arrow_dir = (numpad ? 0 : joykey_hat_dir) | joykey_rstick_dir;
   uint8_t numpad_dir = (numpad ? joykey_hat_dir : 0) | joykey_lstick_dir;
 
-  joykey_apply(kArrowUp, (arrow_dir & 0x01) != 0, block_vm_keydown);
-  joykey_apply(kArrowDown, (arrow_dir & 0x02) != 0, block_vm_keydown);
-  joykey_apply(kArrowLeft, (arrow_dir & 0x04) != 0, block_vm_keydown);
-  joykey_apply(kArrowRight, (arrow_dir & 0x08) != 0, block_vm_keydown);
-
-  joykey_apply(kNumpadUp, (numpad_dir & 0x01) != 0, block_vm_keydown);
-  joykey_apply(kNumpadDown, (numpad_dir & 0x02) != 0, block_vm_keydown);
-  joykey_apply(kNumpadLeft, (numpad_dir & 0x04) != 0, block_vm_keydown);
-  joykey_apply(kNumpadRight, (numpad_dir & 0x08) != 0, block_vm_keydown);
+  // Touch only the directions that changed. An idle stick keeps sending tiny
+  // axis events, and each one would otherwise release the direction keys
+  // held on the physical keyboard, which share key_status.
+  static constexpr int kArrow[4] = {kArrowUp, kArrowDown, kArrowLeft, kArrowRight};
+  static constexpr int kNumpad[4] = {kNumpadUp, kNumpadDown, kNumpadLeft, kNumpadRight};
+  const uint8_t arrow_changed = arrow_dir ^ joykey_arrow_held;
+  const uint8_t numpad_changed = numpad_dir ^ joykey_numpad_held;
+  joykey_arrow_held = arrow_dir;
+  joykey_numpad_held = numpad_dir;
+  for (int i = 0; i < 4; i++) {
+    const uint8_t bit = 1 << i;
+    if (arrow_changed & bit)
+      joykey_apply(kArrow[i], (arrow_dir & bit) != 0, block_vm_keydown);
+    if (numpad_changed & bit)
+      joykey_apply(kNumpad[i], (numpad_dir & bit) != 0, block_vm_keydown);
+  }
 }
 
 void OSD::handle_event(const SDL_Event &event, bool block_vm_keydown) {
@@ -1606,6 +1615,8 @@ void OSD::clear_all_pressed_keys() {
   joykey_hat_dir = 0;
   joykey_lstick_dir = 0;
   joykey_rstick_dir = 0;
+  joykey_arrow_held = 0;
+  joykey_numpad_held = 0;
   memset(joykey_btn, 0, sizeof(joykey_btn));
   if (!vm) {
     memset(key_status, 0, sizeof(key_status));

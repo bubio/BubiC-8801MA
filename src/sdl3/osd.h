@@ -91,6 +91,8 @@ private:
   uint8_t joykey_hat_dir;    // D-pad; bit0 up, bit1 down, bit2 left, bit3 right
   uint8_t joykey_lstick_dir; // Left stick; same bit layout, always numpad
   uint8_t joykey_rstick_dir; // Right stick; same bit layout, follows cursor_as_numpad
+  uint8_t joykey_arrow_held;  // Directions the pad now holds on the arrow keys
+  uint8_t joykey_numpad_held; // Directions the pad now holds on the numpad
   bool joykey_btn[4];
   int32_t mouse_status[8];
   double mouse_remainder_x;
