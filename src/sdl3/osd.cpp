@@ -117,6 +117,26 @@ namespace Lang {
   static constexpr Msg LoadBtn = {"Load", "復元", "读取", "불러오기", "Cargar", "Charger", "Carica", "Laden"};
   static constexpr Msg CloseBtn = {"Close", "閉じる", "关闭", "닫기", "Cerrar", "Fermer", "Chiudi", "Schließen"};
   static constexpr Msg DeleteBtn = {"Delete", "削除", "删除", "삭제", "Eliminar", "Supprimer", "Elimina", "Löschen"};
+  static constexpr Msg CancelBtn = {"Cancel", "キャンセル", "取消", "취소", "Cancelar", "Annuler", "Annulla", "Abbrechen"};
+  static constexpr Msg OverwriteBtn = {"Overwrite", "上書き", "覆盖", "덮어쓰기", "Sobrescribir", "Écraser", "Sovrascrivi", "Überschreiben"};
+  static constexpr Msg ConfirmOverwriteState = {
+      "Overwrite the state in slot %d?\nThis cannot be undone.",
+      "スロット %d の状態を上書きしますか？\nこの操作は元に戻せません。",
+      "要覆盖槽 %d 的存档吗？\n此操作无法撤销。",
+      "슬롯 %d의 상태를 덮어쓰시겠습니까?\n이 작업은 되돌릴 수 없습니다.",
+      "¿Sobrescribir el estado de la ranura %d?\nEsta acción no se puede deshacer.",
+      "Écraser l'état de l'emplacement %d ?\nCette action est irréversible.",
+      "Sovrascrivere lo stato nello slot %d?\nL'operazione non può essere annullata.",
+      "Zustand in Slot %d überschreiben?\nDies kann nicht rückgängig gemacht werden."};
+  static constexpr Msg ConfirmDeleteState = {
+      "Delete the state in slot %d?\nThis cannot be undone.",
+      "スロット %d の状態を削除しますか？\nこの操作は元に戻せません。",
+      "要删除槽 %d 的存档吗？\n此操作无法撤销。",
+      "슬롯 %d의 상태를 삭제하시겠습니까?\n이 작업은 되돌릴 수 없습니다.",
+      "¿Eliminar el estado de la ranura %d?\nEsta acción no se puede deshacer.",
+      "Supprimer l'état de l'emplacement %d ?\nCette action est irréversible.",
+      "Eliminare lo stato nello slot %d?\nL'operazione non può essere annullata.",
+      "Zustand in Slot %d löschen?\nDies kann nicht rückgängig gemacht werden."};
   static constexpr Msg Exit = {"Exit", "終了", "退出", "종료", "Salir", "Quitter", "Esci", "Beenden"};
   static constexpr Msg Insert = {"Insert", "挿入", "插入", "삽입", "Insertar", "Insérer", "Inserisci", "Einlegen"};
   static constexpr Msg Eject = {"Eject", "取り出し", "弹出", "꺼내기", "Expulsar", "Éjecter", "Espelli", "Auswerfen"};
@@ -2776,12 +2796,24 @@ void OSD::draw_state_dialog() {
   int sel = state_dialog_selected;
   bool sel_exists = (sel >= 0 && sel < 10) ? slot_exists[sel] : false;
 
-  if (ImGui::Button((const char *)Lang::SaveBtn, ImVec2(-FLT_MIN, 0))) {
+  auto save_selected = [&]() {
     emu->save_state(slot_path[sel]);
     save_state_thumbnail_for_slot(sel);
     refresh_state_thumbnails();
+  };
+  // Popups are opened after EndChild() so they share the dialog's ID scope.
+  bool ask_overwrite = false;
+  bool ask_delete = false;
+
+  if (ImGui::Button((const char *)Lang::SaveBtn, ImVec2(-FLT_MIN, 0))) {
+    if (sel_exists) {
+      ask_overwrite = true;
+    } else {
+      save_selected();
+    }
   }
-  ImGui::Spacing();
+  // Keep Save and Load a full button apart to avoid misclicks.
+  ImGui::Dummy(ImVec2(0, ImGui::GetFrameHeight()));
   ImGui::BeginDisabled(!sel_exists);
   if (ImGui::Button((const char *)Lang::LoadBtn, ImVec2(-FLT_MIN, 0))) {
     emu->load_state(slot_path[sel]);
@@ -2792,16 +2824,58 @@ void OSD::draw_state_dialog() {
     return;
   }
   ImGui::EndDisabled();
-  ImGui::Spacing();
+  // Delete sits at the bottom of the panel, away from Save and Load.
+  ImGui::SetCursorPosY(ImGui::GetCursorPosY() +
+                       ImGui::GetContentRegionAvail().y -
+                       ImGui::GetFrameHeight());
   ImGui::BeginDisabled(!sel_exists);
   if (ImGui::Button((const char *)Lang::DeleteBtn, ImVec2(-FLT_MIN, 0))) {
+    ask_delete = true;
+  }
+  ImGui::EndDisabled();
+  ImGui::EndChild();
+
+  // Returns true on the frame the user confirms. The popup is modal, so the
+  // selected slot cannot change while it is open.
+  auto confirm_popup = [&](const char *id, bool request, const char *title,
+                           const char *message, const char *action) {
+    std::string name = std::string(title) + id;
+    if (request) ImGui::OpenPopup(name.c_str());
+    ImVec2 pos = ImGui::GetWindowPos();
+    ImVec2 size = ImGui::GetWindowSize();
+    ImGui::SetNextWindowPos(ImVec2(pos.x + size.x * 0.5f, pos.y + size.y * 0.5f),
+                            ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    bool confirmed = false;
+    if (ImGui::BeginPopupModal(name.c_str(), nullptr,
+                               ImGuiWindowFlags_AlwaysAutoResize |
+                                   ImGuiWindowFlags_NoSavedSettings)) {
+      ImGui::Text(message, sel);
+      ImGui::Spacing();
+      if (ImGui::Button(action, ImVec2(120, 0))) {
+        confirmed = true;
+        ImGui::CloseCurrentPopup();
+      }
+      ImGui::SameLine(0.0f, 24.0f);
+      if (ImGui::Button((const char *)Lang::CancelBtn, ImVec2(120, 0)) ||
+          ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+        ImGui::CloseCurrentPopup();
+      }
+      ImGui::SetItemDefaultFocus();
+      ImGui::EndPopup();
+    }
+    return confirmed;
+  };
+  if (confirm_popup("###overwrite_state", ask_overwrite, Lang::SaveBtn,
+                    Lang::ConfirmOverwriteState, Lang::OverwriteBtn)) {
+    save_selected();
+  }
+  if (confirm_popup("###delete_state", ask_delete, Lang::DeleteBtn,
+                    Lang::ConfirmDeleteState, Lang::DeleteBtn)) {
     FILEIO::RemoveFile(slot_path[sel]);
     std::string thumb = thumbnail_path_for_state(slot_path[sel]);
     SDL_RemovePath(thumb.c_str());
     refresh_state_thumbnails();
   }
-  ImGui::EndDisabled();
-  ImGui::EndChild();
 
   // Close button at bottom
   ImGui::Separator();
