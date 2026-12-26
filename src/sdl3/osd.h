@@ -73,6 +73,13 @@ private:
   void initialize_input();
   void release_input();
   uint8_t key_status[256];
+  // Which vks the physical keyboard and the gamepad each hold. key_status is
+  // what the VM polls, so a key held by both stays down there until neither
+  // holds it.
+  bool key_physical_held[256];
+  bool joykey_held[256];
+  // The vk each held physical key went down as, by scancode; 0 if none.
+  uint8_t key_pressed_vk[SDL_SCANCODE_COUNT];
   // Whether each vk's currently-held key press is being routed through
   // EMU's romaji-to-kana engine, decided once on the initial key-down and
   // reused for its repeat/key-up events so a mid-hold toggle of
@@ -91,8 +98,6 @@ private:
   uint8_t joykey_hat_dir;    // D-pad; bit0 up, bit1 down, bit2 left, bit3 right
   uint8_t joykey_lstick_dir; // Left stick; same bit layout, always numpad
   uint8_t joykey_rstick_dir; // Right stick; same bit layout, follows cursor_as_numpad
-  uint8_t joykey_arrow_held;  // Directions the pad now holds on the arrow keys
-  uint8_t joykey_numpad_held; // Directions the pad now holds on the numpad
   bool joykey_btn[4];
   int32_t mouse_status[8];
   double mouse_remainder_x;

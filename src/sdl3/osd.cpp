@@ -538,8 +538,9 @@ OSD::OSD() {
   joykey_hat_dir = 0;
   joykey_lstick_dir = 0;
   joykey_rstick_dir = 0;
-  joykey_arrow_held = 0;
-  joykey_numpad_held = 0;
+  memset(joykey_held, 0, sizeof(joykey_held));
+  memset(key_physical_held, 0, sizeof(key_physical_held));
+  memset(key_pressed_vk, 0, sizeof(key_pressed_vk));
   memset(joykey_btn, 0, sizeof(joykey_btn));
   memset(mouse_status, 0, sizeof(mouse_status));
 }
@@ -1153,10 +1154,29 @@ constexpr int kNumpadDown = 0x62;
 constexpr int kNumpadLeft = 0x64;
 constexpr int kNumpadRight = 0x66;
 constexpr int kJoyKeyBtn[4] = {'Z', 'X', 0x20 /* Space */, 0x0D /* Return */};
+
+// Stick travel, out of 32767, that presses a direction, and the smaller travel
+// below which a pressed one is released. The gap stops a stick resting near
+// the threshold from chattering.
+constexpr int kStickPress = 16384;
+constexpr int kStickRelease = 10922;
+
+void update_stick_axis(uint8_t &dir, int value, uint8_t negative_bit, uint8_t positive_bit) {
+  const auto update = [&dir](int travel, uint8_t bit) {
+    if (travel > ((dir & bit) ? kStickRelease : kStickPress)) dir |= bit;
+    else dir &= ~bit;
+  };
+  update(-value, negative_bit);
+  update(value, positive_bit);
+}
 } // namespace
 
 void OSD::joykey_apply(int vk, bool pressed, bool block_vm_keydown) {
   if (vk <= 0 || vk >= 256) return;
+  if (pressed == joykey_held[vk]) return;
+  joykey_held[vk] = pressed;
+  // The physical keyboard still holds this key; its key-up releases it.
+  if (!pressed && key_physical_held[vk]) return;
   const bool was_down = ((key_status[vk] & 0x80) != 0);
   if (pressed == was_down) return;
   OSD_LOG("Joystick-to-Key: vk=0x%02x %s (vm=%p block=%d)", vk,
@@ -1182,22 +1202,15 @@ void OSD::joykey_update_direction(bool block_vm_keydown) {
   uint8_t arrow_dir = (numpad ? 0 : joykey_hat_dir) | joykey_rstick_dir;
   uint8_t numpad_dir = (numpad ? joykey_hat_dir : 0) | joykey_lstick_dir;
 
-  // Touch only the directions that changed. An idle stick keeps sending tiny
-  // axis events, and each one would otherwise release the direction keys
-  // held on the physical keyboard, which share key_status.
-  static constexpr int kArrow[4] = {kArrowUp, kArrowDown, kArrowLeft, kArrowRight};
-  static constexpr int kNumpad[4] = {kNumpadUp, kNumpadDown, kNumpadLeft, kNumpadRight};
-  const uint8_t arrow_changed = arrow_dir ^ joykey_arrow_held;
-  const uint8_t numpad_changed = numpad_dir ^ joykey_numpad_held;
-  joykey_arrow_held = arrow_dir;
-  joykey_numpad_held = numpad_dir;
-  for (int i = 0; i < 4; i++) {
-    const uint8_t bit = 1 << i;
-    if (arrow_changed & bit)
-      joykey_apply(kArrow[i], (arrow_dir & bit) != 0, block_vm_keydown);
-    if (numpad_changed & bit)
-      joykey_apply(kNumpad[i], (numpad_dir & bit) != 0, block_vm_keydown);
-  }
+  joykey_apply(kArrowUp, (arrow_dir & 0x01) != 0, block_vm_keydown);
+  joykey_apply(kArrowDown, (arrow_dir & 0x02) != 0, block_vm_keydown);
+  joykey_apply(kArrowLeft, (arrow_dir & 0x04) != 0, block_vm_keydown);
+  joykey_apply(kArrowRight, (arrow_dir & 0x08) != 0, block_vm_keydown);
+
+  joykey_apply(kNumpadUp, (numpad_dir & 0x01) != 0, block_vm_keydown);
+  joykey_apply(kNumpadDown, (numpad_dir & 0x02) != 0, block_vm_keydown);
+  joykey_apply(kNumpadLeft, (numpad_dir & 0x04) != 0, block_vm_keydown);
+  joykey_apply(kNumpadRight, (numpad_dir & 0x08) != 0, block_vm_keydown);
 }
 
 void OSD::handle_event(const SDL_Event &event, bool block_vm_keydown) {
@@ -1328,6 +1341,13 @@ void OSD::handle_event(const SDL_Event &event, bool block_vm_keydown) {
     case SDL_SCANCODE_LANG1: vk = 0x19; break; // Kana
     default: break;
     }
+    // Repeats and the key-up use the vk of the key-down, so changing a key
+    // mapping option while a key is held can't leave the old vk stuck.
+    if (event.key.scancode < SDL_SCANCODE_COUNT) {
+      uint8_t &pressed_vk = key_pressed_vk[event.key.scancode];
+      if ((!down || event.key.repeat) && pressed_vk != 0) vk = pressed_vk;
+      pressed_vk = down ? (uint8_t)vk : 0;
+    }
     // ASCII code for the romaji-to-kana engine (EMU::key_char), which needs
     // the actual typed character rather than the VK-style code used above.
     int ch = 0;
@@ -1416,6 +1436,9 @@ void OSD::handle_event(const SDL_Event &event, bool block_vm_keydown) {
             emu->key_up(vk, false);
           }
         }
+        key_physical_held[vk] = down;
+        // The gamepad still holds this key; joykey_apply() releases it.
+        if (!down && joykey_held[vk]) return;
         if (vm) {
           if (down) {
             key_status[vk] = 0x80;
@@ -1444,28 +1467,16 @@ void OSD::handle_event(const SDL_Event &event, bool block_vm_keydown) {
     // Joystick-to-Key: left stick is axes 0/1, right stick is axes 2/3
     // (standard SDL gamepad axis order).
     if (event.jaxis.axis == 0) { // Left stick X
-      if (event.jaxis.value < -16384) joykey_lstick_dir |= 0x04; // Left
-      else joykey_lstick_dir &= ~0x04;
-      if (event.jaxis.value > 16384) joykey_lstick_dir |= 0x08; // Right
-      else joykey_lstick_dir &= ~0x08;
+      update_stick_axis(joykey_lstick_dir, event.jaxis.value, 0x04, 0x08);
       joykey_update_direction(block_vm_keydown);
     } else if (event.jaxis.axis == 1) { // Left stick Y
-      if (event.jaxis.value < -16384) joykey_lstick_dir |= 0x01; // Up
-      else joykey_lstick_dir &= ~0x01;
-      if (event.jaxis.value > 16384) joykey_lstick_dir |= 0x02; // Down
-      else joykey_lstick_dir &= ~0x02;
+      update_stick_axis(joykey_lstick_dir, event.jaxis.value, 0x01, 0x02);
       joykey_update_direction(block_vm_keydown);
     } else if (event.jaxis.axis == 2) { // Right stick X
-      if (event.jaxis.value < -16384) joykey_rstick_dir |= 0x04; // Left
-      else joykey_rstick_dir &= ~0x04;
-      if (event.jaxis.value > 16384) joykey_rstick_dir |= 0x08; // Right
-      else joykey_rstick_dir &= ~0x08;
+      update_stick_axis(joykey_rstick_dir, event.jaxis.value, 0x04, 0x08);
       joykey_update_direction(block_vm_keydown);
     } else if (event.jaxis.axis == 3) { // Right stick Y
-      if (event.jaxis.value < -16384) joykey_rstick_dir |= 0x01; // Up
-      else joykey_rstick_dir &= ~0x01;
-      if (event.jaxis.value > 16384) joykey_rstick_dir |= 0x02; // Down
-      else joykey_rstick_dir &= ~0x02;
+      update_stick_axis(joykey_rstick_dir, event.jaxis.value, 0x01, 0x02);
       joykey_update_direction(block_vm_keydown);
     }
   } else if (event.type == SDL_EVENT_JOYSTICK_HAT_MOTION) {
@@ -1615,8 +1626,8 @@ void OSD::clear_all_pressed_keys() {
   joykey_hat_dir = 0;
   joykey_lstick_dir = 0;
   joykey_rstick_dir = 0;
-  joykey_arrow_held = 0;
-  joykey_numpad_held = 0;
+  memset(joykey_held, 0, sizeof(joykey_held));
+  memset(key_physical_held, 0, sizeof(key_physical_held));
   memset(joykey_btn, 0, sizeof(joykey_btn));
   if (!vm) {
     memset(key_status, 0, sizeof(key_status));
