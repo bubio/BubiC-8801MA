@@ -1,9 +1,9 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(BubiC-8801MA VERSION 1.4.0 LANGUAGES CXX)
+project(BubiC-8801MA VERSION 1.4.1 LANGUAGES CXX)
 
 # macOS の CFBundleVersion。リリースごとに 1 つ上げる
-set(BUBIC_BUILD_NUMBER 13)
+set(BUBIC_BUILD_NUMBER 14)
 
 if(APPLE)
     set(CMAKE_OSX_DEPLOYMENT_TARGET "13.0" CACHE STRING "Minimum macOS deployment target" FORCE)
