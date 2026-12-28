@@ -71,6 +71,7 @@ private:
 	bool after_ldair;
 	uint32_t intr_req_bit, intr_pend_bit;
 	bool intr_enb;
+	bool irq_level;
 	
 	inline uint8_t RM8(uint32_t addr);
 	inline void WM8(uint32_t addr, uint8_t val);
@@ -125,6 +126,7 @@ public:
 #endif
 		initialize_output_signals(&outputs_busack);
 		is_primary = false;
+		irq_level = false;
 		set_device_name(_T("Z80 CPU"));
 	}
 	~Z80() {}
@@ -201,6 +203,12 @@ public:
 	void set_context_intr(DEVICE* device)
 	{
 		d_pic = device;
+	}
+	// The device drives SIG_CPU_IRQ as a level and drops it by itself: accepting
+	// an interrupt does not clear the request.
+	void set_irq_level_triggered(bool value)
+	{
+		irq_level = value;
 	}
 	DEVICE *get_context_child()
 	{
