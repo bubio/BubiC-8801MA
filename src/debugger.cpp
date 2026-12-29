@@ -556,6 +556,23 @@ void *debugger_thread(void *lpx)
         } else {
           my_printf(p->osd, _T("invalid parameter number\n"));
         }
+      } else if (_tcsicmp(params[0], _T("F")) == 0) {
+        if (num == 4) {
+          uint32_t start_addr = my_hexatoi(target, params[1]) %
+                                target->get_debug_data_addr_space();
+          uint32_t end_addr = my_hexatoi(target, params[2]) %
+                              target->get_debug_data_addr_space();
+          uint32_t data = my_hexatoi(target, params[3]) & 0xff;
+          if (start_addr > end_addr) {
+            my_printf(p->osd, _T("invalid range\n"));
+          } else {
+            for (uint64_t addr = start_addr; addr <= end_addr; addr++) {
+              target->write_debug_data8((uint32_t)addr, data);
+            }
+          }
+        } else {
+          my_printf(p->osd, _T("invalid parameter number\n"));
+        }
       } else if (_tcsicmp(params[0], _T("I")) == 0 ||
                  _tcsicmp(params[0], _T("IB")) == 0) {
         if (num == 2) {
@@ -1794,6 +1811,7 @@ void *debugger_thread(void *lpx)
                           _T("(byte,word,dword)\n"));
         my_printf(p->osd,
                   _T("EA <address> \"<value>\" - edit memory (ascii)\n"));
+        my_printf(p->osd, _T("F <range> <value> - fill memory\n"));
         my_printf(p->osd,
                   _T("I[{B,W,D}] <port> - input port (byte,word,dword)\n"));
         my_printf(
