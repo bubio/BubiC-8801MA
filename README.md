@@ -5,6 +5,7 @@
 </p>
 
 <p align="center">
+  <img src="https://img.shields.io/badge/status-maintenance%20mode-yellow" alt="Maintenance Mode">  
   <a href="https://github.com/bubio/BubiC-8801MA/releases/latest">
     <img src="https://img.shields.io/github/v/release/bubio/BubiC-8801MA" alt="Latest Release">
   </a>
@@ -27,6 +28,9 @@
     <img src="https://img.shields.io/github/downloads/bubio/BubiC-8801MA/total.svg" alt="Downloads">
   </a>
 </p>
+
+> **Maintenance mode:** This project is no longer under active development. Bug fixes and compatibility updates may still be made, but new features are not planned. Issues and pull requests may be reviewed slowly.
+
 
 BubiC-8801MA is a cross-platform emulator for the NEC PC-8801MA, based on
 Takeda Toshiya's ePC-8801MA from the Common Source Project. It uses SDL3 and
