@@ -244,7 +244,7 @@ void I8253::input_clock(int ch, int clock)
 	if(!(counter[ch].start && clock)) {
 		return;
 	}
-	if(counter[ch].delay > 0) {
+	while(counter[ch].delay > 0 && clock > 0) {
 		counter[ch].delay--;
 		clock -= 1;
 		if(counter[ch].delay == 0) {
@@ -253,9 +253,9 @@ void I8253::input_clock(int ch, int clock)
 			counter[ch].null_count = false;
 //#endif
 		}
-		if(clock == 0) {
-			return;
-		}
+	}
+	if(clock == 0) {
+		return;
 	}
 	
 	// update counter

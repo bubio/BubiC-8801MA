@@ -49,6 +49,9 @@
 #endif
 #include "common.h"
 #include "fileio.h"
+#ifndef _WIN32
+#include "cp932_table.h"
+#endif
 #include <math.h>
 #include <string> // For std::wstring
 #include <cstring> // For strlen, strcpy
@@ -1544,53 +1547,51 @@ size_t DLL_PREFIX sjis_to_utf8(const char* sjis_str, char* utf8_buffer, size_t b
     WideCharToMultiByte(CP_UTF8, 0, wstr.c_str(), -1, utf8_buffer, (int)buffer_len, NULL, NULL);
     return strlen(utf8_buffer);
 #else
-    // Non-Windows implementation: custom conversion for ASCII and half-width Katakana to UTF-8
-    // Other Shift_JIS bytes are passed through.
+    // Non-Windows implementation. The table is built in rather than using
+    // iconv, whose CP932 module is not installed on every Linux system.
+    // A broken character (e.g. a name cut in the middle) becomes '?'.
     const unsigned char* s = (const unsigned char*)sjis_str;
     char* d = utf8_buffer;
     size_t remaining_len = buffer_len - 1; // leave space for null terminator
 
-    while (*s != '\0' && remaining_len > 0) {
+    while (*s != '\0') {
         unsigned char c = *s;
+        char out[8];
+        size_t out_len = 0;
+        size_t in_len = 1;
 
         if (c < 0x80) { // ASCII character (0x00-0x7F)
-            *d++ = (char)c;
-            s++;
-            remaining_len--;
-        } else if (c >= 0xA1 && c <= 0xDF) { // Half-width Katakana (SJIS single byte, 0xA1-0xDF)
-            // Convert SJIS half-width katakana to Unicode U+FF61 to U+FF9F
+            out[out_len++] = (char)c;
+        } else if (c >= 0xA1 && c <= 0xDF) { // Half-width Katakana -> U+FF61 to U+FF9F
             uint16_t unicode_cp = (uint16_t)(c - 0xA1) + 0xFF61;
-
-            // UTF-8 encoding for Unicode codepoints U+0800 to U+FFFF (3 bytes)
-            // This range includes U+FF61-U+FF9F
-            if (remaining_len >= 3) {
-                *d++ = (char)(0xE0 | ((unicode_cp >> 12) & 0x0F));
-                *d++ = (char)(0x80 | ((unicode_cp >> 6) & 0x3F));
-                *d++ = (char)(0x80 | (unicode_cp & 0x3F));
-                s++;
-                remaining_len -= 3;
-            } else {
-                // Not enough space for UTF-8 sequence, terminate
-                break;
+            out[out_len++] = (char)(0xE0 | ((unicode_cp >> 12) & 0x0F));
+            out[out_len++] = (char)(0x80 | ((unicode_cp >> 6) & 0x3F));
+            out[out_len++] = (char)(0x80 | (unicode_cp & 0x3F));
+        } else if (((c >= 0x81 && c <= 0x9F) || (c >= 0xE0 && c <= 0xFC)) &&
+                   s[1] >= 0x40 && s[1] <= 0xFC && s[1] != 0x7F) {
+            in_len = 2;
+            int row = (c <= 0x9F) ? c - 0x81 : c - 0xE0 + 31;
+            int col = (s[1] < 0x7F) ? s[1] - 0x40 : s[1] - 0x41;
+            uint16_t unicode_cp = cp932_table[row * 188 + col];
+            if (unicode_cp >= 0x800) {
+                out[out_len++] = (char)(0xE0 | (unicode_cp >> 12));
+                out[out_len++] = (char)(0x80 | ((unicode_cp >> 6) & 0x3F));
+                out[out_len++] = (char)(0x80 | (unicode_cp & 0x3F));
+            } else if (unicode_cp != 0) { // no two-byte character maps to ASCII
+                out[out_len++] = (char)(0xC0 | (unicode_cp >> 6));
+                out[out_len++] = (char)(0x80 | (unicode_cp & 0x3F));
             }
-        } else if (((c >= 0x81 && c <= 0x9F) || (c >= 0xE0 && c <= 0xEF)) && *(s + 1) != '\0') {
-            // Lead byte of a two-byte Shift_JIS character.
-            // For now, pass through as-is, as full SJIS->UTF8 conversion is complex.
-            // This means full-width Japanese characters might still be garbled,
-            // but the specific half-width Katakana issue is addressed.
-            if (remaining_len >= 2) {
-                *d++ = (char)*s++;
-                *d++ = (char)*s++;
-                remaining_len -= 2;
-            } else {
-                // Not enough space for 2-byte sequence, terminate
-                break;
-            }
-        } else { // Invalid byte or unexpected character, pass through or replace with '?'
-            *d++ = (char)c; // Pass through unexpected byte
-            s++;
-            remaining_len--;
         }
+        if (out_len == 0) { // not convertible
+            out[out_len++] = '?';
+        }
+        if (out_len > remaining_len) {
+            break;
+        }
+        memcpy(d, out, out_len);
+        d += out_len;
+        remaining_len -= out_len;
+        s += in_len;
     }
     *d = '\0';
     return (d - utf8_buffer);
