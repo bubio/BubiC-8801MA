@@ -3268,6 +3268,20 @@ void OSD::write_console(const char *buffer, unsigned int length) {
   memcpy(sjis_buf, buffer, copy_len);
   sjis_buf[copy_len] = '\0';
   char utf8_buf[16384];
+#ifndef _WIN32
+  // File paths are UTF-8 here, while the memory dump emits half-width katakana
+  // (0xA1-0xDF) only. A byte of 0xE0 or above therefore means UTF-8 text.
+  bool is_utf8 = false;
+  for (const char *p = sjis_buf; *p; p++) {
+    if ((unsigned char)*p >= 0xE0) {
+      is_utf8 = true;
+      break;
+    }
+  }
+  if (is_utf8) {
+    memcpy(utf8_buf, sjis_buf, copy_len + 1);
+  } else
+#endif
   sjis_to_utf8(sjis_buf, utf8_buf, sizeof(utf8_buf));
 
   std::lock_guard<std::mutex> lock(debugger_console_mutex);

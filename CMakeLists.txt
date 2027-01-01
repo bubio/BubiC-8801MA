@@ -375,6 +375,18 @@ if(BUBIC_BUILD_TESTS)
     add_test(NAME disk_reopen_test COMMAND disk_reopen_test
              WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 
+    # Shift_JIS のディスク名の UTF-8 変換
+    add_executable(sjis_test
+        tests/sjis_test.cpp
+        src/common.cpp
+        src/fileio.cpp
+    )
+    target_include_directories(sjis_test PRIVATE src src/vm)
+    target_compile_definitions(sjis_test PRIVATE _ANY2D88
+        APP_VERSION_STRING="${PROJECT_VERSION}")
+    add_test(NAME sjis_test COMMAND sjis_test
+             WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+
     # 録音・録画: WAV ヘッダと音声基準の同期の式
     add_executable(recorder_test
         tests/recorder_test.cpp

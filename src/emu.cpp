@@ -2422,11 +2422,18 @@ void EMU::scan_d88_banks(int drv, const _TCHAR *file_path, int bank) {
                               d88_file[drv].disk_name[d88_file[drv].bank_num],
                               18);
 #else
-          fio->Fread(d88_file[drv].disk_name[d88_file[drv].bank_num], 17, 1);
-          d88_file[drv].disk_name[d88_file[drv].bank_num][17] = 0;
+          char tmp[18];
+          fio->Fread(tmp, 17, 1);
+          tmp[17] = 0;
+          sjis_to_utf8(tmp, d88_file[drv].disk_name[d88_file[drv].bank_num],
+                       sizeof(d88_file[drv].disk_name[0]));
 #endif
           fio->Fseek(file_offset + 0x1c, SEEK_SET);
-          file_offset += fio->FgetUint32_LE();
+          uint32_t disk_size = fio->FgetUint32_LE();
+          if (disk_size == 0) {
+            break; // padding after the last image
+          }
+          file_offset += disk_size;
           d88_file[drv].bank_num++;
         }
         my_tcscpy_s(d88_file[drv].path, _MAX_PATH, file_path);
@@ -3188,6 +3195,15 @@ bool EMU::load_state_tmp(const _TCHAR *file_path) {
 #ifdef USE_FLOPPY_DISK
         fio->Fread(floppy_disk_status, sizeof(floppy_disk_status), 1);
         fio->Fread(d88_file, sizeof(d88_file), 1);
+        // Older states hold disk names that were not converted to UTF-8
+        for (int drv = 0; drv < USE_FLOPPY_DISK; drv++) {
+          if (d88_file[drv].bank_num > 0 &&
+              FILEIO::IsFileExisting(d88_file[drv].path)) {
+            _TCHAR d88_path[_MAX_PATH];
+            my_tcscpy_s(d88_path, _MAX_PATH, d88_file[drv].path);
+            scan_d88_banks(drv, d88_path, d88_file[drv].cur_bank);
+          }
+        }
 #endif
 #ifdef USE_QUICK_DISK
         fio->Fread(&quick_disk_status, sizeof(quick_disk_status), 1);
