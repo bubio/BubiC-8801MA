@@ -18,8 +18,8 @@
   <a href="https://github.com/bubio/BubiC-8801MA/actions/workflows/Linux_x86_64.yml">
     <img src="https://github.com/bubio/BubiC-8801MA/actions/workflows/Linux_x86_64.yml/badge.svg" alt="Linux x86_64">
   </a>
-  <a href="https://github.com/bubio/BubiC-8801MA/actions/workflows/macOS_Universal.yml">
-    <img src="https://github.com/bubio/BubiC-8801MA/actions/workflows/macOS_Universal.yml/badge.svg" alt="macOS">
+  <a href="https://github.com/bubio/BubiC-8801MA/actions/workflows/macOS.yml">
+    <img src="https://github.com/bubio/BubiC-8801MA/actions/workflows/macOS.yml/badge.svg" alt="macOS">
   </a>
   <a href="https://github.com/bubio/BubiC-8801MA/actions/workflows/Windows.yml">
     <img src="https://github.com/bubio/BubiC-8801MA/actions/workflows/Windows.yml/badge.svg" alt="Windows">
@@ -57,11 +57,11 @@ Choose the build for your operating system and CPU under **Assets**. [GitHub Rel
 
 | Platform | Architectures | Release files |
 | --- | --- | --- |
-| macOS 13 Ventura or later | Universal (Apple silicon and Intel) | `BubiC-8801MA-macos-universal.dmg` |
+| macOS 13 Ventura or later | Apple silicon, Intel | `BubiC-8801MA-macos-apple_silicon.dmg`, `BubiC-8801MA-macos-intel.dmg` |
 | Windows 11 | `x64`, `arm64` | `BubiC-8801MA-windows-<arch>.zip` |
 | Linux | `x86_64`, `arm64` | `BubiC-8801MA-linux-<arch>.AppImage`, `.deb`, or `.rpm` |
 
-- **macOS** — Open the DMG and drag `BubiC-8801MA.app` into Applications. If Gatekeeper blocks the first launch, open System Settings → Privacy & Security → Open Anyway. [Apple Support](https://support.apple.com/102445)
+- **macOS** — Download the `apple_silicon` or `intel` DMG to match your Mac. Open the DMG and drag `BubiC-8801MA.app` into Applications. If Gatekeeper blocks the first launch, open System Settings → Privacy & Security → Open Anyway. [Apple Support](https://support.apple.com/102445)
 - **Windows** — Extract the ZIP and launch `BubiC-8801MA.exe`. Keep the required `SDL3.dll` in the same folder as the executable.
 - **Linux** — Mark the AppImage as executable and launch it. To install a package from the download directory, use `sudo apt install ./BubiC-8801MA-linux-x86_64.deb` on Debian or Ubuntu, or `sudo dnf install ./BubiC-8801MA-linux-x86_64.rpm` on Fedora. Substitute `arm64` for `x86_64` if you downloaded the ARM64 build.
 
@@ -158,12 +158,14 @@ Run the commands from the repository root. The build requires Git, CMake, and a 
 
 ### macOS
 
-Install Xcode and CMake 3.20 or later. With Xcode 26 or later, `actool` compiles the app icon, including the macOS 26 Liquid Glass icon. With older Xcode, the build creates a standard `AppIcon.icns` with `iconutil` instead. The script builds a universal app at `build/BubiC-8801MA.app`.
+Install Xcode and CMake 3.20 or later. With Xcode 26 or later, `actool` compiles the app icon, including the macOS 26 Liquid Glass icon. With older Xcode, the build creates a standard `AppIcon.icns` with `iconutil` instead. The script builds `build/BubiC-8801MA.app` for the CPU of your Mac; pass `arm64` or `x86_64` as the second argument to choose the architecture.
 
 ```bash
 ./scripts/build_macos.sh
 # For a debug build
 ./scripts/build_macos.sh Debug
+# For an Intel build on Apple silicon
+./scripts/build_macos.sh Release x86_64
 ```
 
 ### Linux

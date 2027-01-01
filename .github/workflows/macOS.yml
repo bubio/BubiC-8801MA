@@ -1,4 +1,4 @@
-name: macOS Build Universal
+name: macOS Build
 
 on:
   push:
@@ -11,7 +11,17 @@ on:
 
 jobs:
   build-macos:
+    name: build-macos (${{ matrix.name }})
+    # Xcode 27 のランナーは Apple silicon のみ。Intel 版はクロスビルドする
     runs-on: xcode-27
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: apple_silicon
+            arch: arm64
+          - name: intel
+            arch: x86_64
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -23,13 +33,19 @@ jobs:
 
       - name: Build (using project script)
         run: |
-          ./scripts/build_macos.sh Release
+          ./scripts/build_macos.sh Release ${{ matrix.arch }}
+
+      - name: Verify architecture
+        run: |
+          ARCHS="$(lipo -archs build/BubiC-8801MA.app/Contents/MacOS/BubiC-8801MA)"
+          echo "${ARCHS}"
+          test "${ARCHS}" = "${{ matrix.arch }}"
 
       - name: Upload .app Artifact
         if: github.event_name != 'release'
         uses: actions/upload-artifact@v7
         with:
-          name: BubiC-8801MA-macos-universal-portable
+          name: BubiC-8801MA-macos-${{ matrix.name }}-portable
           path: build/BubiC-8801MA.app
 
       - name: Package DMG (Release only)
@@ -37,18 +53,18 @@ jobs:
         run: |
           cd build
           cpack -G DragNDrop -C Release
-          mv BubiC-8801MA*.dmg BubiC-8801MA-macos-universal.dmg
+          mv BubiC-8801MA*.dmg BubiC-8801MA-macos-${{ matrix.name }}.dmg
 
       - name: Upload DMG Artifact
         if: github.event_name == 'release'
         uses: actions/upload-artifact@v7
         with:
-          name: BubiC-8801MA-macos-universal.dmg
-          path: build/BubiC-8801MA-macos-universal.dmg
+          name: BubiC-8801MA-macos-${{ matrix.name }}.dmg
+          path: build/BubiC-8801MA-macos-${{ matrix.name }}.dmg
 
       - name: Update Release
         if: github.event_name == 'release'
         uses: svenstaro/upload-release-action@v2
         with:
-          file: build/BubiC-8801MA-macos-universal.dmg
+          file: build/BubiC-8801MA-macos-${{ matrix.name }}.dmg
           overwrite: true

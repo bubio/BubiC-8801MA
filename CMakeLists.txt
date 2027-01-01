@@ -7,7 +7,6 @@ set(BUBIC_BUILD_NUMBER 15)
 
 if(APPLE)
     set(CMAKE_OSX_DEPLOYMENT_TARGET "13.0" CACHE STRING "Minimum macOS deployment target" FORCE)
-    set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "Build universal binary" FORCE)
 endif()
 
 set(CMAKE_CXX_STANDARD 17)
